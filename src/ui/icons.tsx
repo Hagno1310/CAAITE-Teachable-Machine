@@ -38,3 +38,6 @@ export const MoreIcon = (p: SVGProps<SVGSVGElement>) => (
 export const PlusIcon = (p: SVGProps<SVGSVGElement>) => (
   <Base {...p}><path d="M12 5v14M5 12h14" /></Base>
 );
+export const InfoIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Base {...p}><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></Base>
+);

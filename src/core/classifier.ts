@@ -22,9 +22,10 @@ export type TrainedModel = {
   dispose(): void;
 };
 
-type Options = { random: () => number; onEpoch?: (epoch: number, logs: EpochLogs) => void };
+type Options = { random: () => number; onEpoch?: (epoch: number, logs: EpochLogs) => void; /** Stop (FR-TRN-006): rejects with AbortError. */ signal?: AbortSignal };
 
-export async function trainClassifier(project: Project, settings: TrainingSettings, { random, onEpoch }: Options): Promise<TrainedModel> {
+export async function trainClassifier(project: Project, settings: TrainingSettings, { random, onEpoch, signal }: Options): Promise<TrainedModel> {
+  signal?.throwIfAborted();
   const classes = project.classes.filter((c) => c.enabled);
   const dim = classes[0].samples[0].embedding.length;
 
@@ -50,6 +51,10 @@ export async function trainClassifier(project: Project, settings: TrainingSettin
   const optimizer = tf.train.adam(settings.learningRate);
   head.compile({ optimizer, loss: 'categoricalCrossentropy', metrics: ['accuracy'] });
 
+  // fit() checks stopTraining after every batch; a listener avoids an onBatchEnd callback, which would force a
+  // GPU→CPU readback of the batch logs each time.
+  const stop = () => { head.stopTraining = true; };
+  signal?.addEventListener('abort', stop);
   const [xs, ys] = toTensors(train);
   const val = test.length ? toTensors(test) : null;
   try {
@@ -71,6 +76,11 @@ export async function trainClassifier(project: Project, settings: TrainingSettin
   } finally {
     xs.dispose(); ys.dispose(); val?.[0].dispose(); val?.[1].dispose();
     optimizer.dispose(); // Adam's moment variables are not freed by model.dispose() (spike #1)
+    signal?.removeEventListener('abort', stop);
+  }
+  if (signal?.aborted) {
+    head.dispose(); // a partly trained head is discarded; the caller keeps its previous model
+    throw new DOMException('Training stopped', 'AbortError');
   }
 
   return { classIds: classes.map((c) => c.id), head, dispose: () => head.dispose() };

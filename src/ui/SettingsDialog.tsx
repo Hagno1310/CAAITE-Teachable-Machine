@@ -25,7 +25,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
       aria-labelledby="settings-title"
       className="m-auto w-[min(440px,calc(100vw-32px))] max-h-[calc(100dvh-32px)] bg-graphite text-snow rounded-lg hairline shadow-panel p-0 open:motion-safe:animate-rise"
     >
-      <div className="flex items-center justify-between pl-6 pr-2 h-14 border-b border-[length:var(--hairline)] border-[var(--line)]">
+      <div className="flex items-center justify-between pl-6 pr-2 h-14 border-b-[length:var(--hairline)] border-[var(--line)]">
         <h2 id="settings-title" className="text-subheading font-normal">{t.settings.title}</h2>
         <IconButton label={t.settings.close} onClick={onClose}><CloseIcon /></IconButton>
       </div>

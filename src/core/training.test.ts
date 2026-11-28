@@ -45,3 +45,41 @@ describe('splitTrainTest (FR-TRN-003)', () => {
     expect(splitTrainTest(items, seededRandom(42)).test).not.toEqual(splitTrainTest(items, seededRandom(7)).test);
   });
 });
+
+import { modelStatus } from './training';
+import { addSample, renameClass } from './classes';
+
+describe('modelStatus (FR-TRN-013)', () => {
+  const p = project(cls('A', 1), cls('B', 1));
+  it('is "none" without a model', () => {
+    expect(modelStatus(null, p)).toBe('none');
+  });
+  it('is "current" while the data is exactly what the model was trained on', () => {
+    expect(modelStatus(p, p)).toBe('current');
+  });
+  it('is "stale" after any class or sample change since that training', () => {
+    expect(modelStatus(p, addSample(p, 'A', { id: 'x', thumb: '', embedding: new Float32Array(4) }))).toBe('stale');
+    expect(modelStatus(p, renameClass(p, 'B', 'C'))).toBe('stale');
+  });
+});
+
+import { trainingErrorKind } from './training';
+
+describe('trainingErrorKind (FR-TRN-008)', () => {
+  it('recognises GPU memory exhaustion', () => {
+    expect(trainingErrorKind(new Error('Failed to compile fragment shader: out of memory'))).toBe('memory');
+    expect(trainingErrorKind(new Error('Requested texture size [16384x16384] greater than WebGL maximum'))).toBe('memory');
+    expect(trainingErrorKind(new RangeError('Array buffer allocation failed'))).toBe('memory');
+    expect(trainingErrorKind(new Error('Unable to create WebGLTexture.'))).toBe('memory');
+    expect(trainingErrorKind(new Error('Failed to create texture'))).toBe('memory');
+    expect(trainingErrorKind(new Error('Unable to create frame buffer'))).toBe('memory');
+  });
+  it('recognises a lost WebGL context', () => {
+    expect(trainingErrorKind(new Error('WebGL context lost.'))).toBe('webgl');
+    expect(trainingErrorKind(new Error('CONTEXT_LOST_WEBGL'))).toBe('webgl');
+  });
+  it('treats a user stop separately and anything else as unknown', () => {
+    expect(trainingErrorKind(new DOMException('Training stopped', 'AbortError'))).toBe('aborted');
+    expect(trainingErrorKind(new Error('boom'))).toBe('unknown');
+  });
+});

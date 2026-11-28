@@ -34,3 +34,23 @@ export function splitTrainTest<T>(items: readonly T[], random: () => number): { 
   const nTest = Math.floor(items.length * TEST_FRACTION);
   return { train: shuffled.slice(nTest), test: shuffled.slice(0, nTest) };
 }
+
+export type ModelStatus = 'none' | 'current' | 'stale';
+
+/**
+ * FR-TRN-013. Projects are immutable values: any edit produces a new object, so identity with the snapshot the
+ * last successful training used is exactly "nothing changed since".
+ */
+export const modelStatus = (trainedOn: Project | null, project: Project): ModelStatus =>
+  !trainedOn ? 'none' : trainedOn === project ? 'current' : 'stale';
+
+export type TrainingErrorKind = 'aborted' | 'memory' | 'webgl' | 'unknown';
+
+/** FR-TRN-008: what went wrong, so the UI can suggest a fix (fewer samples/batch, or the WASM backend). */
+export function trainingErrorKind(e: unknown): TrainingErrorKind {
+  if (e instanceof Error && e.name === 'AbortError') return 'aborted';
+  const msg = e instanceof Error ? `${e.name} ${e.message}` : String(e);
+  if (/context lost|CONTEXT_LOST/i.test(msg)) return 'webgl';
+  if (/out of memory|allocation failed|greater than WebGL maximum|(unable|failed) to create (WebGLTexture|texture|frame ?buffer)/i.test(msg) || /\bOOM\b/.test(msg)) return 'memory';
+  return 'unknown';
+}

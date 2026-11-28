@@ -127,3 +127,12 @@
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
 }
+
+/* NFR-MOT-005: while training, no blur and no decorative entrance/pulse motion; progress feedback stays. */
+[data-training='true'] * {
+  backdrop-filter: none !important;
+}
+[data-training='true'] [class*='animate-rise'],
+[data-training='true'] [class*='animate-[pop'] {
+  animation: none !important;
+}

@@ -37,4 +37,17 @@ describe('trainClassifier + predict (FR-TRN-002/005, FR-PRV-002)', () => {
     model.dispose();
     expect(tf.memory().numTensors).toBe(before);
   });
+  it('stops within an epoch when aborted, rejects with AbortError and leaks nothing (FR-TRN-006)', async () => {
+    const before = tf.memory().numTensors;
+    const controller = new AbortController();
+    const epochs: number[] = [];
+    const run = trainClassifier(project, { ...DEFAULT_SETTINGS.image, epochs: 50 }, {
+      random: seededRandom(4),
+      signal: controller.signal,
+      onEpoch: (e) => { epochs.push(e); if (e === 2) controller.abort(); },
+    });
+    await expect(run).rejects.toMatchObject({ name: 'AbortError' });
+    expect(Math.max(...epochs)).toBeLessThanOrEqual(3);
+    expect(tf.memory().numTensors).toBe(before);
+  });
 });

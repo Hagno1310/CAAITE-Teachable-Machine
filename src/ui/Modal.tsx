@@ -47,7 +47,7 @@ export function SamplesDrawer({ open, title, samples, onDelete, onClose, childre
     <dialog ref={ref} onClose={onClose} aria-labelledby="drawer-title"
       className="m-0 mt-auto sm:mt-0 sm:ml-auto w-full sm:w-[min(520px,100vw)] max-w-none h-[85dvh] sm:h-dvh max-h-none bg-graphite text-snow
         rounded-t-lg sm:rounded-none hairline shadow-panel p-0 open:motion-safe:animate-rise">
-      <div className="sticky top-0 z-10 flex items-center justify-between pl-6 pr-2 h-14 bg-graphite border-b border-[length:var(--hairline)] border-[var(--line)]">
+      <div className="sticky top-0 z-10 flex items-center justify-between pl-6 pr-2 h-14 bg-graphite border-b-[length:var(--hairline)] border-[var(--line)]">
         <h2 id="drawer-title" className="text-base font-[450] truncate">{title}</h2>
         <IconButton label={t.classCard.close} onClick={onClose}><CloseIcon /></IconButton>
       </div>

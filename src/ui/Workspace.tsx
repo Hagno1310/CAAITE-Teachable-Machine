@@ -1,12 +1,14 @@
 import * as tf from '@tensorflow/tfjs';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { DEFAULT_SETTINGS, predict, trainClassifier, type TrainedModel } from '../core/classifier';
+import { DEFAULT_SETTINGS, predict, trainClassifier, type TrainedModel, type TrainingSettings } from '../core/classifier';
 import { exportTfjsPackage } from '../core/export';
 import { loadImageEmbedder, type Embedder } from '../core/embedder';
 import * as ops from '../core/classes';
 import { createProject, newId, type Project } from '../core/project';
 import type { ProjectType } from '../core/projectTypes';
-import { trainingReadiness } from '../core/training';
+import { effectiveBatchSize, trainingSampleCount } from '../core/settings';
+import { modelStatus, trainingErrorKind, trainingReadiness } from '../core/training';
+import { initBackend, switchToWasm, type Backend } from './backend';
 import { ClassCard, type ImportProgress } from './ClassCard';
 import { ExportDialog } from './ExportDialog';
 import { FlowConnectors } from './FlowConnectors';
@@ -31,6 +33,9 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
   const className = useCallback((n: number) => fmt(t.workspace.className, { n }), [t]);
   const [project, update] = useReducer(apply, undefined, () => createProject(type, className));
   const [base, setBase] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [backend, setBackend] = useState<Backend | null>(null);
+  const [settings, setSettings] = useState<TrainingSettings>(DEFAULT_SETTINGS[type]);
+  const stopper = useRef<AbortController | null>(null);
   const embedder = useRef<Embedder | null>(null);
   const [imports, setImports] = useState<Record<string, ImportProgress>>({});
   const [train, setTrain] = useState<TrainState>({ status: 'idle' });
@@ -50,25 +55,49 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
 
   // Async work (imports, recording, training, preview) may finish after the user leaves the workspace.
   const alive = useRef(true);
+  // Each base-model load gets a generation: a load that is superseded (remount, backend switch) disposes its result.
+  const loadGen = useRef(0);
+  /** (Re)loads the base model on the active backend; called on mount and after switching to WASM. */
+  const loadBase = useCallback(async () => {
+    const gen = ++loadGen.current;
+    setBase('loading');
+    embedder.current?.dispose();
+    embedder.current = null;
+    try {
+      const e = await loadImageEmbedder(MOBILENET_URL);
+      if (gen === loadGen.current && alive.current) { embedder.current = e; setBase('ready'); } else e.dispose();
+    } catch {
+      if (gen === loadGen.current && alive.current) setBase('error');
+    }
+  }, []);
+
   useEffect(() => {
     alive.current = true;
-    loadImageEmbedder(MOBILENET_URL).then(
-      (e) => { if (alive.current) { embedder.current = e; setBase('ready'); } else e.dispose(); },
+    initBackend().then(
+      ({ backend: b, fellBack }) => {
+        if (!alive.current) return;
+        setBackend(b);
+        if (fellBack) pushToast({ message: t.workspace.wasmNotice }); // FR-DEV-003: once, when the fallback happens
+        return loadBase();
+      },
       () => alive.current && setBase('error'),
     );
-    return () => { alive.current = false; embedder.current?.dispose(); embedder.current = null; };
-  }, []);
+    return () => { alive.current = false; loadGen.current++; stopper.current?.abort(); embedder.current?.dispose(); embedder.current = null; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mount only
+
+  // NFR-MOT-005: no blur or decorative motion while the GPU is busy training.
+  useEffect(() => {
+    document.documentElement.dataset.training = String(train.status === 'training');
+    return () => { delete document.documentElement.dataset.training; };
+  }, [train.status]);
 
   // A new model replaces (and frees) the previous one; unmount frees the last.
   useEffect(() => () => model?.dispose(), [model]);
 
-  // Any change to the data after training means "trained" no longer describes the data (stale banner: #6).
+  // The project the current model was trained on; any later edit makes the model stale (FR-TRN-013).
   const trainedProject = useRef<Project | null>(null);
   const latestProject = useRef(project);
   latestProject.current = project;
-  useEffect(() => {
-    if (trainedProject.current && trainedProject.current !== project) setTrain((s) => (s.status === 'done' ? { status: 'idle' } : s));
-  }, [project]);
 
   const embedCanvas = useCallback(async (canvas: HTMLCanvasElement) => {
     const e = embedder.current;
@@ -117,22 +146,44 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
   }, [embedCanvas]);
 
   async function onTrain() {
-    const settings = DEFAULT_SETTINGS[project.type];
     setCaptureFor(null); // release the camera: the preview needs it next, and exclusive cameras (Android) allow one opener
-    const snapshot = project; // what this run trains on
-    setTrain({ status: 'training', epoch: 0, total: settings.epochs });
+    const snapshot = latestProject.current; // what this run trains on
+    const run = { ...settings };
+    const controller = new AbortController();
+    stopper.current = controller;
+    setTrain({ status: 'training', epoch: 0, total: run.epochs });
     try {
-      const trained = await trainClassifier(project, settings, {
+      const trained = await trainClassifier(snapshot, run, {
         random: Math.random,
-        onEpoch: (epoch) => alive.current && setTrain({ status: 'training', epoch, total: settings.epochs }),
+        signal: controller.signal,
+        onEpoch: (epoch) => alive.current && setTrain({ status: 'training', epoch, total: run.epochs }),
       });
       if (!alive.current) return trained.dispose(); // left the workspace mid-training: free the head (NFR-REL-002)
-      trainedProject.current = snapshot; // only on success: a failed run keeps the old model *and* its staleness
+      trainedProject.current = snapshot; // only on success: a failed or stopped run keeps the old model and its staleness
       setModel(trained);
-      // A frame that was still embedding may have landed during training: then the model is already behind.
-      setTrain(latestProject.current === snapshot ? { status: 'done' } : { status: 'idle' });
+      setTrain({ status: 'done' });
     } catch (e) {
-      if (alive.current) setTrain({ status: 'error', message: e instanceof Error ? e.message : String(e) });
+      if (!alive.current) return;
+      const kind = trainingErrorKind(e);
+      setTrain(kind === 'aborted' ? { status: 'stopped' } : { status: 'error', kind, message: e instanceof Error ? e.message : String(e) });
+    } finally {
+      if (stopper.current === controller) stopper.current = null;
+    }
+  }
+
+  // FR-TRN-008: after a GPU failure, move to WASM and reload the base model; the user then trains again with the
+  // usual checks. The old model lives on the failed GPU backend, so it is dropped rather than kept.
+  async function onTryWasm() {
+    setBase('loading'); // locks Train and the cards while switching
+    setTrain({ status: 'idle' });
+    setModel(null);
+    trainedProject.current = null;
+    try {
+      await switchToWasm();
+      setBackend('wasm');
+      await loadBase();
+    } catch {
+      if (alive.current) setBase('error');
     }
   }
 
@@ -156,6 +207,7 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
   }
 
   const training = train.status === 'training';
+  const status = model ? modelStatus(trainedProject.current, project) : 'none';
   const importing = Object.values(imports).some((p) => p.done < p.total);
   const classMeta: ClassMeta[] | null = model && !training
     // Every model output keeps a label: a class deleted after training keeps its trained name (and the model goes stale).
@@ -179,7 +231,7 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
       <main ref={mainRef} className="relative flex-1 w-full p-3 sm:p-6 lg:px-10 lg:py-0 grid gap-3 sm:gap-4 lg:gap-x-12 xl:gap-x-20 2xl:gap-x-28 lg:justify-center items-start
         grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(300px,440px)_minmax(220px,280px)_minmax(300px,420px)]">
         <FlowConnectors container={mainRef} classes={project.classes} training={training}
-          trained={!!model && !training && trainedProject.current === project} />
+          trained={!training && status === 'current'} />
         <div className="relative grid gap-3 sm:gap-4 lg:py-6 lg:min-h-[calc(100dvh-48px)] lg:content-center">
           {project.classes.map((c) => (
             <ClassCard key={c.id} cls={c} disabled={base !== 'ready' || training} progress={imports[c.id]} onFiles={(f) => addFiles(c.id, f)}
@@ -204,7 +256,11 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
         </div>
         <div data-flow-scroll className="relative lg:sticky lg:top-12 lg:h-[calc(100dvh-48px)] lg:flex lg:flex-col lg:overflow-y-auto lg:py-6 lg:px-8 lg:-mx-8">
           <div className="lg:my-auto">
-          <TrainPanel readiness={trainingReadiness(project)} state={train} canStart={base === 'ready' && !importing && pendingFrames === 0} onTrain={onTrain} />
+          <TrainPanel readiness={trainingReadiness(project)} state={train} canStart={base === 'ready' && !importing && pendingFrames === 0}
+            onTrain={onTrain} onStop={() => stopper.current?.abort()}
+            settings={settings} defaults={DEFAULT_SETTINGS[type]} onSettings={setSettings}
+            reducedBatch={(() => { const b = effectiveBatchSize(settings.batchSize, trainingSampleCount(project)); return b.reduced ? b.batchSize : null; })()}
+            modelStatus={status} canTryWasm={backend !== 'wasm'} onTryWasm={onTryWasm} />
           </div>
         </div>
         <div data-flow-scroll className="relative lg:sticky lg:top-12 lg:h-[calc(100dvh-48px)] lg:flex lg:flex-col lg:overflow-y-auto lg:py-6 lg:px-8 lg:-mx-8">
@@ -215,7 +271,7 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
       </main>
 
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)}
-        stale={!!model && trainedProject.current !== project}
+        stale={status === 'stale'}
         build={() => {
           const e = embedder.current, m = modelRef.current;
           if (!e || !m || !classMeta) return Promise.reject(new Error('no model'));

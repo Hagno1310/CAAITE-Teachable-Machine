@@ -69,7 +69,7 @@ export function ExportDialog({ open, stale, build, onClose }: {
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="export-title"
       className="m-auto w-[min(720px,calc(100vw-16px))] max-h-[calc(100dvh-16px)] bg-graphite text-snow rounded-lg hairline shadow-panel p-0 open:motion-safe:animate-rise">
-      <div className="sticky top-0 z-10 flex items-center justify-between pl-6 pr-2 h-14 bg-graphite border-b border-[length:var(--hairline)] border-[var(--line)]">
+      <div className="sticky top-0 z-10 flex items-center justify-between pl-6 pr-2 h-14 bg-graphite border-b-[length:var(--hairline)] border-[var(--line)]">
         <h2 id="export-title" className="text-subheading font-normal">{t.export.title}</h2>
         <IconButton label={t.export.close} onClick={onClose}><CloseIcon /></IconButton>
       </div>
