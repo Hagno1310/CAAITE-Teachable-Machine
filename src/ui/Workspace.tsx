@@ -38,6 +38,7 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
   const modelRef = useRef<TrainedModel | null>(null);
   modelRef.current = model;
   const [captureFor, setCaptureFor] = useState<string | null>(null); // one camera capture open at a time
+  const [pendingFrames, setPendingFrames] = useState(0); // webcam frames still being embedded
   const [toast, setToast] = useState<{ message: string; at: number } | null>(null); // `at` restarts the timer for a repeated message
 
   // Async work (imports, recording, training, preview) may finish after the user leaves the workspace.
@@ -100,7 +101,10 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
   }
 
   // Webcam frames: a failed embedding drops that frame only.
-  const captureInto = useCallback((classId: string) => (frame: HTMLCanvasElement) => addSample(classId, frame).catch(() => {}), [addSample]);
+  const captureInto = useCallback((classId: string) => (frame: HTMLCanvasElement) => {
+    setPendingFrames((n) => n + 1);
+    return addSample(classId, frame).catch(() => {}).finally(() => alive.current && setPendingFrames((n) => n - 1));
+  }, [addSample]);
 
   // Reads the current model after the embedding resolves, so a retrain mid-flight never hits a disposed head.
   const classify = useCallback(async (frame: HTMLCanvasElement) => {
@@ -154,7 +158,7 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
           ))}
         </div>
         <div className="lg:sticky lg:top-16">
-          <TrainPanel readiness={trainingReadiness(project)} state={train} canStart={base === 'ready' && !importing} onTrain={onTrain} />
+          <TrainPanel readiness={trainingReadiness(project)} state={train} canStart={base === 'ready' && !importing && pendingFrames === 0} onTrain={onTrain} />
         </div>
         <div className="lg:sticky lg:top-16">
           <PreviewPanel classes={classMeta} classify={classify} cameraBusy={captureFor !== null} />
