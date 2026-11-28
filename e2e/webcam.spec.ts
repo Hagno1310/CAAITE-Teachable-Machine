@@ -27,7 +27,11 @@ test('records samples by holding the button (mouse and keyboard), trains, and pr
 
   await card1.getByRole('button', { name: 'Webcam' }).click();
   // Video offset inside its card (scroll-independent: hovering the button may scroll the page).
-  const videoOffset = () => card1.locator('video').evaluate((v) => v.getBoundingClientRect().top - v.closest('section')!.getBoundingClientRect().top);
+  // Waits for running animations first: the capture frame's entrance transform would skew the first reading.
+  const videoOffset = () => card1.locator('video').evaluate(async (v) => {
+    await Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished));
+    return v.getBoundingClientRect().top - v.closest('section')!.getBoundingClientRect().top;
+  });
   await expect(card1.getByRole('button', { name: 'Giữ để ghi' })).toBeVisible({ timeout: 15_000 });
   const offsetBefore = await videoOffset();
   await holdUntilSamples(page, card1, 'mouse');
