@@ -19,6 +19,12 @@ async function dirtyImageProject(page: Page) {
 
 const recovery = (page: Page) => page.getByRole('dialog', { name: 'Khôi phục dự án chưa lưu?' });
 
+/** Reload, then wait until the app has looked for an autosave (so "no dialog" is a real answer). */
+async function reloadAndCheck(page: Page) {
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.autosaveChecked === 'true');
+}
+
 test('after a crash the unsaved project is offered and fully recovered (FR-REC-001/002, NFR-REL-001)', async ({ page }) => {
   test.setTimeout(180_000);
   await dirtyImageProject(page);
@@ -52,7 +58,7 @@ test('skip asks once more, then the autosave is gone; leaving without saving als
   await dialog.getByRole('button', { name: 'Bỏ qua' }).click();
   await dialog.getByRole('button', { name: 'Xoá bản tự lưu' }).click();
   await expect(dialog).toHaveCount(0);
-  await page.reload();
+  await reloadAndCheck(page);
   await expect(page.getByRole('button', { name: 'Mở dự án (.tmc)' })).toBeVisible();
   await expect(recovery(page)).toHaveCount(0);
 
@@ -60,7 +66,8 @@ test('skip asks once more, then the autosave is gone; leaving without saving als
   await dirtyImageProject(page);
   await page.getByRole('button', { name: 'Về màn hình bắt đầu' }).click();
   await page.getByRole('dialog', { name: /Lưu thay đổi/ }).getByRole('button', { name: 'Không lưu' }).click();
-  await page.reload();
+  await expect(page.getByRole('button', { name: 'Mở dự án (.tmc)' })).toBeVisible(); // the app leaves after deleting
+  await reloadAndCheck(page);
   await expect(page.getByRole('button', { name: 'Mở dự án (.tmc)' })).toBeVisible();
   await expect(recovery(page)).toHaveCount(0);
 });
@@ -88,7 +95,8 @@ test('an unreadable autosave is offered as a raw file, then cleared (FR-REC-003)
   await page.reload();
   await expect(recovery(page)).toContainText('Không đọc được bản tự lưu');
   await recovery(page).getByRole('button', { name: 'Xoá bản tự lưu' }).click();
-  await page.reload();
+  await expect(recovery(page)).toHaveCount(0); // the dialog closes after deleting
+  await reloadAndCheck(page);
   await expect(page.getByRole('button', { name: 'Mở dự án (.tmc)' })).toBeVisible();
   await expect(recovery(page)).toHaveCount(0);
 });

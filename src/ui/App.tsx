@@ -32,7 +32,7 @@ export function App() {
       try { r = readProjectFile(record.bytes); } catch { /* broken */ }
       const ok = r?.ok && enabledProjectTypes().includes(r.file.projectType);
       setRecovery({ key, record, file: ok && r?.ok ? r.file : null });
-    });
+    }).finally(() => { document.documentElement.dataset.autosaveChecked = 'true'; }); // lets tests know the check ran
   }, []);
 
   function recover() {
