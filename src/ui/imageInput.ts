@@ -1,0 +1,22 @@
+import { centreSquare, INPUT_SIZE } from '../core/image';
+
+const ACCEPTED = /\.(png|jpe?g|bmp)$/i;
+export const IMAGE_ACCEPT = 'image/png,image/jpeg,image/bmp,.png,.jpg,.jpeg,.bmp';
+
+/** FR-SMP-004: decode, centre-crop to a square and scale to 224px. null = not a supported/decodable image. */
+export async function imageFileToCanvas(file: File): Promise<HTMLCanvasElement | null> {
+  if (!ACCEPTED.test(file.name) && !/^image\/(png|jpeg|bmp)$/.test(file.type)) return null;
+  let bitmap: ImageBitmap;
+  try { bitmap = await createImageBitmap(file); } catch { return null; }
+  const { sx, sy, size } = centreSquare(bitmap.width, bitmap.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = INPUT_SIZE;
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, sx, sy, size, size, 0, 0, INPUT_SIZE, INPUT_SIZE);
+  bitmap.close();
+  return canvas;
+}
+
+export const thumbnail = (canvas: HTMLCanvasElement) => canvas.toDataURL('image/jpeg', 0.85);
+export const classColor = (slot: number) => `var(--color-class-${slot})`;

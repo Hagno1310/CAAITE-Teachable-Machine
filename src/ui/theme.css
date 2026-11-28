@@ -22,14 +22,6 @@
   --color-fern: #22c55e;
   --color-coral: #f87171;
 
-  --color-class-1: #22d3ee;
-  --color-class-2: #a78bfa;
-  --color-class-3: #fbbf24;
-  --color-class-4: #f472b6;
-  --color-class-5: #fb923c;
-  --color-class-6: #a3e635;
-  --color-class-7: #7dd3fc;
-  --color-class-8: #fda4af;
 
   --radius-xs: 5.26px;
   --radius-sm: 8.77px;
@@ -100,10 +92,27 @@
   &:active { transform: scale(0.98); }
 }
 
+/* Class palette is read through inline styles (data-driven), so it must always be emitted. */
+@theme static {
+  --color-class-1: #22d3ee;
+  --color-class-2: #a78bfa;
+  --color-class-3: #fbbf24;
+  --color-class-4: #f472b6;
+  --color-class-5: #fb923c;
+  --color-class-6: #a3e635;
+  --color-class-7: #7dd3fc;
+  --color-class-8: #fda4af;
+}
+
 @theme {
   --animate-rise: rise var(--dur-slow) var(--ease-out) both;
   @keyframes rise {
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: none; }
   }
+}
+
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: none; }
 }

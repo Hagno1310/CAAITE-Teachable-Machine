@@ -1,0 +1,36 @@
+import type { Project } from './project';
+
+export type Readiness = { ok: true } | { ok: false; reason: 'needTwoClasses' } | { ok: false; reason: 'emptyClass'; className: string };
+
+/** FR-TRN-001: train only with ≥ 2 enabled classes, each holding ≥ 1 sample. */
+export function trainingReadiness(project: Project): Readiness {
+  const enabled = project.classes.filter((c) => c.enabled);
+  if (enabled.length < 2) return { ok: false, reason: 'needTwoClasses' };
+  const empty = enabled.find((c) => c.samples.length === 0);
+  return empty ? { ok: false, reason: 'emptyClass', className: empty.name } : { ok: true };
+}
+
+export const TEST_FRACTION = 0.15;
+
+/** Mulberry32: tiny seeded PRNG so splits are reproducible in tests. */
+export function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** FR-TRN-003: per-class shuffle, hold out floor(15%) for the test split (a small class keeps all for training). */
+export function splitTrainTest<T>(items: readonly T[], random: () => number): { train: T[]; test: T[] } {
+  const shuffled = [...items];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const nTest = Math.floor(items.length * TEST_FRACTION);
+  return { train: shuffled.slice(nTest), test: shuffled.slice(0, nTest) };
+}

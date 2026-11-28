@@ -1,0 +1,82 @@
+// Classifier head trained on base-model embeddings (ADR-0003: same head shape as Teachable Machine).
+import * as tf from '@tensorflow/tfjs';
+import type { Project } from './project';
+import type { ProjectType } from './projectTypes';
+import { splitTrainTest } from './training';
+
+export type TrainingSettings = { epochs: number; batchSize: number; learningRate: number };
+
+/** Teachable Machine defaults (RESEARCH §2.2). */
+export const DEFAULT_SETTINGS: Record<ProjectType, TrainingSettings> = {
+  image: { epochs: 50, batchSize: 16, learningRate: 0.001 },
+  pose: { epochs: 50, batchSize: 16, learningRate: 0.0001 },
+  audio: { epochs: 50, batchSize: 16, learningRate: 0.001 },
+};
+
+export type EpochLogs = { loss: number; acc: number; valLoss?: number; valAcc?: number };
+
+export type TrainedModel = {
+  /** Enabled class ids, in output order. */
+  classIds: string[];
+  head: tf.LayersModel;
+  dispose(): void;
+};
+
+type Options = { random: () => number; onEpoch?: (epoch: number, logs: EpochLogs) => void };
+
+export async function trainClassifier(project: Project, settings: TrainingSettings, { random, onEpoch }: Options): Promise<TrainedModel> {
+  const classes = project.classes.filter((c) => c.enabled);
+  const dim = classes[0].samples[0].embedding.length;
+
+  const train: [Float32Array, number][] = [];
+  const test: [Float32Array, number][] = [];
+  classes.forEach((c, label) => {
+    const split = splitTrainTest(c.samples, random);
+    split.train.forEach((s) => train.push([s.embedding, label]));
+    split.test.forEach((s) => test.push([s.embedding, label]));
+  });
+
+  const toTensors = (rows: [Float32Array, number][]) => tf.tidy(() => [
+    tf.tensor2d(rows.map(([e]) => Array.from(e)), [rows.length, dim]),
+    tf.oneHot(tf.tensor1d(rows.map(([, l]) => l), 'int32'), classes.length).toFloat(),
+  ] as const);
+
+  const head = tf.sequential({
+    layers: [
+      tf.layers.dense({ inputShape: [dim], units: 100, activation: 'relu', kernelInitializer: 'varianceScaling', useBias: true }),
+      tf.layers.dense({ units: classes.length, activation: 'softmax', kernelInitializer: 'varianceScaling', useBias: false }),
+    ],
+  });
+  const optimizer = tf.train.adam(settings.learningRate);
+  head.compile({ optimizer, loss: 'categoricalCrossentropy', metrics: ['accuracy'] });
+
+  const [xs, ys] = toTensors(train);
+  const val = test.length ? toTensors(test) : null;
+  try {
+    await head.fit(xs, ys, {
+      epochs: settings.epochs,
+      batchSize: Math.min(settings.batchSize, train.length),
+      shuffle: true,
+      validationData: val ? [val[0], val[1]] : undefined,
+      callbacks: {
+        onEpochEnd: async (epoch, logs = {}) => {
+          onEpoch?.(epoch + 1, { loss: logs.loss, acc: logs.acc, valLoss: logs.val_loss, valAcc: logs.val_acc });
+          await tf.nextFrame(); // keep the UI responsive between epochs
+        },
+      },
+    });
+  } catch (e) {
+    head.dispose();
+    throw e;
+  } finally {
+    xs.dispose(); ys.dispose(); val?.[0].dispose(); val?.[1].dispose();
+    optimizer.dispose(); // Adam's moment variables are not freed by model.dispose() (spike #1)
+  }
+
+  return { classIds: classes.map((c) => c.id), head, dispose: () => head.dispose() };
+}
+
+/** Confidence per class (FR-PRV-002), in `model.classIds` order. */
+export function predict(model: TrainedModel, embedding: Float32Array): number[] {
+  return tf.tidy(() => Array.from((model.head.predict(tf.tensor2d(embedding, [1, embedding.length])) as tf.Tensor).dataSync()));
+}

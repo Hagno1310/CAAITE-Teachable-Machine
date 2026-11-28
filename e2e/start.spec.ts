@@ -35,7 +35,7 @@ test('settings dialog works from the keyboard and returns focus (NFR-A11Y-004)',
 test('choosing a project type opens the workspace and can go back', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Dự án hình ảnh/ }).click();
-  await expect(page.getByText('Không gian làm việc đang được xây dựng.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Huấn luyện' })).toBeVisible();
   await page.getByRole('button', { name: 'Về màn hình bắt đầu' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
