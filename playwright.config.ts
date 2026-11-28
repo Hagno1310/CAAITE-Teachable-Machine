@@ -10,7 +10,9 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     // Headless Chromium's default GL path fails "Page.captureScreenshot" after a page used WebGL (TF.js);
     // SwiftShader via ANGLE is stable and identical locally and on CI.
-    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+    // Chromium's synthetic camera stands in for a webcam (FR-SMP-001, FR-PRV-002).
+    permissions: ['camera'],
+    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
   },
   webServer: { command: 'npm run build && npm run preview', url: 'http://localhost:4173', reuseExistingServer: !process.env.CI, timeout: 120_000 },
 });

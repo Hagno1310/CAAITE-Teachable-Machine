@@ -1,18 +1,24 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { smoothTowards } from '../core/smoothing';
+import { CameraView } from './CameraView';
 import { useI18n } from './i18n/I18nProvider';
-import { classColor, IMAGE_ACCEPT } from './imageInput';
+import { classColor, grabFrame, IMAGE_ACCEPT, imageFileToCanvas, thumbnail } from './imageInput';
+import { useCamera } from './useCamera';
 
-export type PreviewResult = { image: string; rows: { id: string; name: string; color: number; confidence: number }[] };
+export type ClassMeta = { id: string; name: string; color: number };
+type Source = 'webcam' | 'file';
 
-export function PreviewPanel({ hasModel, busy, error, result, onFile }: {
-  hasModel: boolean;
-  busy: boolean;
-  error: boolean;
-  result: PreviewResult | null;
-  onFile: (file: File) => void;
+/** Preview (UI-SPEC §4.6). `classify` returns confidences in `classes` order; null classes = no model yet. */
+export function PreviewPanel({ classes, classify, cameraBusy }: {
+  classes: ClassMeta[] | null;
+  classify: (frame: HTMLCanvasElement) => Promise<number[]>;
+  /** A class card is capturing: one camera opener at a time (exclusive on Android). */
+  cameraBusy: boolean;
 }) {
   const { t } = useI18n();
-  const input = useRef<HTMLInputElement>(null);
+  const [source, setSource] = useState<Source>('webcam');
+  const [cameraOn, setCameraOn] = useState(true);
+  const hasModel = !!classes;
 
   return (
     <section aria-labelledby="preview-title" className="bg-graphite rounded-md hairline shadow-panel p-4 sm:p-5">
@@ -21,43 +27,126 @@ export function PreviewPanel({ hasModel, busy, error, result, onFile }: {
         <p className="mt-3 text-fog leading-[1.45]">{t.preview.noModel}</p>
       ) : (
         <>
-          <button type="button" disabled={busy} onClick={() => input.current?.click()}
-            className="mt-4 min-h-11 px-4 rounded-pill bg-white/5 hover:bg-white/10 press disabled:opacity-40">
-            {t.preview.chooseFile}
-          </button>
-          <input ref={input} type="file" accept={IMAGE_ACCEPT} hidden
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />
-          {error && <p role="alert" className="mt-3 text-coral">{t.preview.badFile}</p>}
-          {result && (
-            <div className="mt-4 flex flex-wrap gap-4 items-start">
-              <img src={result.image} alt={t.preview.inputAlt} width={112} height={112} className="size-28 rounded-sm object-cover bg-charcoal" />
-              <div className="flex-1 min-w-[220px]">
-                <h3 className="text-fog text-[13px] mb-2">{t.preview.output}</h3>
-                <ul className="space-y-2" aria-live="polite">
-                  {result.rows.map((r) => <ConfidenceBar key={r.id} {...r} />)}
-                </ul>
-              </div>
-            </div>
-          )}
+          <div role="radiogroup" aria-label={t.preview.source} className="mt-4 inline-grid grid-cols-2 gap-1 p-1 rounded-pill bg-charcoal">
+            {(['webcam', 'file'] as const).map((s) => (
+              <button key={s} type="button" role="radio" aria-checked={source === s} onClick={() => setSource(s)}
+                className={`min-h-11 px-4 rounded-[7px] transition-colors duration-[var(--dur-fast)] ${source === s ? 'bg-bone text-ink' : 'text-fog hover:text-snow'}`}>
+                {s === 'webcam' ? t.preview.sourceWebcam : t.preview.sourceFile}
+              </button>
+            ))}
+          </div>
+          {source === 'webcam'
+            ? cameraBusy
+              ? <p className="mt-4 text-fog leading-[1.45]">{t.preview.cameraInCapture}</p>
+              : <WebcamPreview classes={classes} classify={classify} on={cameraOn} onToggle={() => setCameraOn((v) => !v)} />
+            : <FilePreview classes={classes} classify={classify} />}
         </>
       )}
     </section>
   );
 }
 
-function ConfidenceBar({ name, color, confidence }: { name: string; color: number; confidence: number }) {
-  const pct = Math.round(confidence * 100);
+function WebcamPreview({ classes, classify, on, onToggle }: { classes: ClassMeta[]; classify: (f: HTMLCanvasElement) => Promise<number[]>; on: boolean; onToggle: () => void }) {
+  const { t } = useI18n();
+  const [flip, setFlip] = useState(true);
+  const [shown, setShown] = useState<number[]>([]);
+  const cam = useCamera(on);
+  const live = on && cam.status.kind === 'live';
+  const run = useRef(classify);
+  run.current = classify;
+
+  // Predict as fast as the model allows; ease the bars towards the latest result every frame (FR-PRV-003).
+  useEffect(() => {
+    if (!live) return;
+    let raf = 0;
+    let inflight = false;
+    let target: number[] = [];
+    let current: number[] = [];
+    const loop = () => {
+      const v = cam.videoRef.current;
+      if (!inflight && v && v.videoWidth > 0) {
+        inflight = true;
+        run.current(grabFrame(v, flip)).then((p) => { target = p; }, () => {}).finally(() => { inflight = false; });
+      }
+      if (target.length) {
+        const next = smoothTowards(current, target);
+        if (next.some((x, i) => Math.abs(x - (current[i] ?? -1)) > 0.001)) { current = next; setShown(next); }
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [live, flip, cam.videoRef]);
+
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_minmax(64px,2fr)_3rem] items-center gap-3 min-h-8" data-testid="confidence">
-      <span className="flex items-center gap-2 truncate">
-        <span className="size-2 rounded-full shrink-0" style={{ background: classColor(color) }} aria-hidden="true" />
-        <span className="truncate">{name}</span>
-      </span>
-      <span className="h-2 rounded-pill bg-charcoal overflow-hidden" aria-hidden="true">
-        <span className="block h-full origin-left transition-transform duration-[var(--dur-base)] ease-[var(--ease-out)]"
-          style={{ background: classColor(color), transform: `scaleX(${confidence})` }} />
-      </span>
-      <span className="text-right tabular-nums text-chalk">{pct}%</span>
-    </li>
+    <div className="mt-4">
+      <button type="button" onClick={onToggle} aria-pressed={on}
+        className="mb-3 min-h-11 px-4 rounded-pill bg-white/5 hover:bg-white/10 press">
+        {on ? t.preview.cameraOff : t.preview.cameraOn}
+      </button>
+      {on ? <CameraView cam={cam} flip={flip} onFlip={() => setFlip((f) => !f)} /> : <p className="text-fog">{t.preview.cameraIsOff}</p>}
+      {live && shown.length === classes.length && <Bars classes={classes} values={shown} />}
+    </div>
+  );
+}
+
+function FilePreview({ classes, classify }: { classes: ClassMeta[]; classify: (f: HTMLCanvasElement) => Promise<number[]> }) {
+  const { t } = useI18n();
+  const input = useRef<HTMLInputElement>(null);
+  const [state, setState] = useState<{ busy: boolean; error: boolean; image?: string; values?: number[] }>({ busy: false, error: false });
+
+  async function onFile(file: File) {
+    setState((s) => ({ ...s, busy: true, error: false }));
+    try {
+      const canvas = await imageFileToCanvas(file);
+      if (!canvas) throw new Error('unsupported');
+      setState({ busy: false, error: false, image: thumbnail(canvas), values: await classify(canvas) });
+    } catch {
+      setState((s) => ({ ...s, busy: false, error: true }));
+    }
+  }
+
+  return (
+    <>
+      <button type="button" disabled={state.busy} onClick={() => input.current?.click()}
+        className="mt-4 min-h-11 px-4 rounded-pill bg-white/5 hover:bg-white/10 press disabled:opacity-40">
+        {t.preview.chooseFile}
+      </button>
+      <input ref={input} type="file" accept={IMAGE_ACCEPT} hidden
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />
+      {state.error && <p role="alert" className="mt-3 text-coral">{t.preview.badFile}</p>}
+      {state.image && state.values?.length === classes.length && (
+        <div className="mt-4 flex flex-wrap gap-4 items-start">
+          <img src={state.image} alt={t.preview.inputAlt} width={112} height={112} className="size-28 rounded-sm object-cover bg-charcoal" />
+          <div className="flex-1 min-w-[220px]"><Bars classes={classes} values={state.values} /></div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Bars({ classes, values }: { classes: ClassMeta[]; values: number[] }) {
+  const { t } = useI18n();
+  return (
+    <div className="mt-3">
+      <h3 className="text-fog text-[13px] mb-2">{t.preview.output}</h3>
+      <ul className="space-y-2">
+        {classes.map((c, i) => {
+          const v = Math.min(1, Math.max(0, values[i]));
+          return (
+            <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_minmax(64px,2fr)_3rem] items-center gap-3 min-h-8" data-testid="confidence">
+              <span className="flex items-center gap-2 truncate">
+                <span className="size-2 rounded-full shrink-0" style={{ background: classColor(c.color) }} aria-hidden="true" />
+                <span className="truncate">{c.name}</span>
+              </span>
+              <span className="h-2 rounded-pill bg-charcoal overflow-hidden" aria-hidden="true">
+                <span className="block h-full origin-left" style={{ background: classColor(c.color), transform: `scaleX(${v})` }} />
+              </span>
+              <span className="text-right tabular-nums text-chalk">{Math.round(v * 100)}%</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

@@ -2,17 +2,23 @@ import { useRef, useState, type DragEvent } from 'react';
 import type { ClassDef } from '../core/project';
 import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
+import { CameraIcon } from './icons';
 import { classColor, IMAGE_ACCEPT } from './imageInput';
+import { WebcamCapture } from './WebcamCapture';
 
 const STRIP = 12;
 
 export type ImportProgress = { done: number; total: number; skipped: number };
 
-export function ClassCard({ cls, disabled, progress, onFiles }: {
+export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onToggleCapture, onCapture, onCameraLost }: {
   cls: ClassDef;
   disabled: boolean;
   progress?: ImportProgress;
   onFiles: (files: File[]) => void;
+  captureOpen: boolean;
+  onToggleCapture: () => void;
+  onCapture: (frame: HTMLCanvasElement) => Promise<void>;
+  onCameraLost: () => void;
 }) {
   const { t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
@@ -54,7 +60,15 @@ export function ClassCard({ cls, disabled, progress, onFiles }: {
         </ul>
       )}
 
+      {captureOpen && <WebcamCapture disabled={disabled} onCapture={onCapture} onLost={onCameraLost} />}
+
       <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button type="button" disabled={disabled && !captureOpen} onClick={onToggleCapture} aria-expanded={captureOpen}
+          className={`inline-flex items-center gap-2 min-h-11 px-4 rounded-pill press disabled:opacity-40 disabled:pointer-events-none
+            ${captureOpen ? 'bg-signal-blue/15 text-arc-blue' : 'bg-white/5 hover:bg-white/10 text-snow'}`}>
+          <CameraIcon className="size-4" />
+          {captureOpen ? t.webcam.close : t.webcam.open}
+        </button>
         <button type="button" disabled={disabled || busy} onClick={() => input.current?.click()}
           className="min-h-11 px-4 rounded-pill bg-white/5 hover:bg-white/10 text-snow press disabled:opacity-40 disabled:pointer-events-none">
           {t.classCard.upload}

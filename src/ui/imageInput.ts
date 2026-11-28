@@ -20,3 +20,14 @@ export async function imageFileToCanvas(file: File): Promise<HTMLCanvasElement |
 
 export const thumbnail = (canvas: HTMLCanvasElement) => canvas.toDataURL('image/jpeg', 0.85);
 export const classColor = (slot: number) => `var(--color-class-${slot})`;
+
+/** Current video frame, centre-cropped to 224px; mirrored when the user flipped the view (FR-SMP-003). */
+export function grabFrame(video: HTMLVideoElement, flip: boolean): HTMLCanvasElement {
+  const { sx, sy, size } = centreSquare(video.videoWidth, video.videoHeight);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = INPUT_SIZE;
+  const ctx = canvas.getContext('2d')!;
+  if (flip) { ctx.translate(INPUT_SIZE, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(video, sx, sy, size, size, 0, 0, INPUT_SIZE, INPUT_SIZE);
+  return canvas;
+}

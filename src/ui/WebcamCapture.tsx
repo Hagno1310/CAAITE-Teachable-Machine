@@ -1,0 +1,118 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { defaultRecordSettings, IDLE, press, release, tick, type RecordSettings, type RecorderState } from '../core/recorder';
+import { isAndroid } from './camera';
+import { CameraView } from './CameraView';
+import { fmt } from './i18n/fmt';
+import { useI18n } from './i18n/I18nProvider';
+import { SettingsIcon } from './icons';
+import { grabFrame } from './imageInput';
+import { useCamera } from './useCamera';
+
+/** Capture frame inside a class card (UI-SPEC §4.4). Each captured frame is handed to `onCapture`, awaited before the next. */
+export function WebcamCapture({ disabled, onCapture, onLost }: {
+  disabled: boolean;
+  onCapture: (frame: HTMLCanvasElement) => Promise<void>;
+  onLost: () => void;
+}) {
+  const { t } = useI18n();
+  const [settings, setSettings] = useState<RecordSettings>(() => defaultRecordSettings(isAndroid()));
+  const [flip, setFlip] = useState(true);
+  const [showSettings, setShowSettings] = useState(false);
+  const [rec, setRec] = useState<{ phase: RecorderState['phase']; countdown?: number }>({ phase: 'idle' });
+  const recorder = useRef<RecorderState>(IDLE);
+  const busy = useRef(false);
+  const cfg = useRef(settings);
+  cfg.current = settings;
+  const capture = useRef(onCapture); // latest callback without restarting the loop
+  capture.current = onCapture;
+  const flipRef = useRef(flip); // flipping mid-recording must not restart (and so stop) the loop
+  flipRef.current = flip;
+
+  const cam = useCamera(true, () => { recorder.current = IDLE; setRec({ phase: 'idle' }); onLost(); });
+  const live = cam.status.kind === 'live';
+
+  // Recorder loop: drives the pure state machine from rAF and captures when it says so.
+  useEffect(() => {
+    if (!live) return;
+    let raf = 0;
+    const loop = () => {
+      const r = tick(recorder.current, cfg.current, performance.now());
+      recorder.current = r.state;
+      setRec((prev) => (prev.phase === r.state.phase && prev.countdown === r.countdown ? prev : { phase: r.state.phase, countdown: r.countdown }));
+      const v = cam.videoRef.current;
+      if (r.capture && !busy.current && v && v.videoWidth > 0) {
+        busy.current = true;
+        capture.current(grabFrame(v, flipRef.current)).finally(() => { busy.current = false; });
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => { cancelAnimationFrame(raf); recorder.current = IDLE; };
+  }, [live, cam.videoRef]);
+
+  // Training starts (or the card gets disabled): stop recording immediately.
+  useEffect(() => { if (disabled) recorder.current = IDLE; }, [disabled]);
+
+  const down = () => { if (!disabled && live) recorder.current = press(recorder.current, cfg.current, performance.now()); };
+  const up = () => { recorder.current = release(recorder.current, cfg.current); };
+  const onKey = (e: KeyboardEvent, isDown: boolean) => {
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    e.preventDefault();
+    if (isDown && !e.repeat) down();
+    if (!isDown) up();
+  };
+
+  const label = rec.phase === 'countdown' ? fmt(t.webcam.startsIn, { n: rec.countdown ?? 0 })
+    : rec.phase === 'recording' ? (settings.holdToRecord ? t.webcam.recording : t.webcam.stop)
+    : settings.holdToRecord ? t.webcam.hold : fmt(t.webcam.recordFor, { n: settings.durationSec });
+
+  return (
+    <div className="mt-4 max-w-[360px] motion-safe:animate-rise">
+      <CameraView cam={cam} flip={flip} recording={rec.phase === 'recording'} onFlip={() => setFlip((f) => !f)} />
+
+      {live && (
+        <>
+          <button type="button" disabled={disabled}
+            onPointerDown={(e) => { if (e.button !== 0) return; e.currentTarget.setPointerCapture(e.pointerId); down(); }}
+            onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}
+            onKeyDown={(e) => onKey(e, true)} onKeyUp={(e) => onKey(e, false)}
+            aria-pressed={rec.phase === 'recording'}
+            className={`mt-3 w-full min-h-11 px-5 rounded-pill press select-none touch-none disabled:opacity-40
+              ${rec.phase === 'recording' ? 'bg-coral/15 text-coral' : 'bg-bone text-ink'}`}>
+            {label}
+          </button>
+
+          <button type="button" onClick={() => setShowSettings((s) => !s)} aria-expanded={showSettings}
+            className="mt-2 inline-flex items-center gap-2 min-h-11 px-2 text-fog hover:text-snow"><SettingsIcon className="size-4" /> {t.webcam.settings}</button>
+          {showSettings && (
+            <div className="mt-1 grid grid-cols-2 gap-3 p-3 rounded-sm bg-charcoal motion-safe:animate-rise">
+              <NumberField label={t.webcam.fps} value={settings.fps} min={1} max={30} onChange={(fps) => setSettings((s) => ({ ...s, fps }))} />
+              <label className="col-span-2 flex items-center gap-3 min-h-11 cursor-pointer">
+                <input type="checkbox" checked={settings.holdToRecord} className="size-5 accent-signal-blue"
+                  onChange={(e) => setSettings((s) => ({ ...s, holdToRecord: e.target.checked }))} />
+                {t.webcam.holdMode}
+              </label>
+              {!settings.holdToRecord && (
+                <>
+                  <NumberField label={t.webcam.delay} value={settings.delaySec} min={0} max={10} onChange={(delaySec) => setSettings((s) => ({ ...s, delaySec }))} />
+                  <NumberField label={t.webcam.duration} value={settings.durationSec} min={1} max={30} onChange={(durationSec) => setSettings((s) => ({ ...s, durationSec }))} />
+                </>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function NumberField({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+  return (
+    <label className="grid gap-1 text-[13px] text-fog">
+      {label}
+      <input type="number" inputMode="numeric" value={value} min={min} max={max}
+        onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n))); }}
+        className="min-h-11 px-3 rounded-xs bg-graphite hairline text-snow text-sm tabular-nums" />
+    </label>
+  );
+}

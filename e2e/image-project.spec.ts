@@ -57,6 +57,7 @@ test('an Image project trains on uploaded images and previews a file offline', a
   await train.click();
   await expect(page.getByText('✓ Đã huấn luyện xong')).toBeVisible({ timeout: 90_000 });
 
+  await page.getByRole('radio', { name: 'Tệp ảnh' }).click();
   const [probe] = await pngs(page, [210, 50, 45], 1, 'probe');
   await page.getByRole('region', { name: 'Chạy thử' }).locator('input[type=file]').setInputFiles(probe);
   const bars = page.getByTestId('confidence');

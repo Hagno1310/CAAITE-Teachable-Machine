@@ -26,3 +26,9 @@ export const BackIcon = (p: SVGProps<SVGSVGElement>) => (
 export const CloseIcon = (p: SVGProps<SVGSVGElement>) => (
   <Base {...p}><path d="M6 6l12 12M18 6 6 18" /></Base>
 );
+export const FlipIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Base {...p}><path d="M12 3v18M8 7 3 12l5 5V7Zm8 0 5 5-5 5V7Z" /></Base>
+);
+export const CameraIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Base {...p}><rect x="3" y="6" width="13" height="12" rx="2.5" /><path d="m16 10.5 5-3v9l-5-3" /></Base>
+);
