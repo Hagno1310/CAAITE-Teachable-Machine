@@ -1,0 +1,97 @@
+{
+  "info": {
+    "ua": "Mozilla/5.0 (Linux; Android 16; 2312FPCA6G Build/BP2A.250605.031.A3; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/157.0.8103.50 Mobile Safari/537.36",
+    "cores": 8,
+    "deviceMemoryGB": 8,
+    "webgl2": true,
+    "tfBackend": "webgl",
+    "tfVersion": "4.22.0"
+  },
+  "camera": {
+    "front": {
+      "ok": true,
+      "facingMode": "user",
+      "width": 480,
+      "height": 640,
+      "frameRate": 30
+    },
+    "back": {
+      "ok": true,
+      "facingMode": "environment",
+      "width": 480,
+      "height": 640,
+      "frameRate": 30
+    },
+    "videoInputs": 2,
+    "audioInputs": 1
+  },
+  "mic": {
+    "trackSampleRate": 48000,
+    "audioContextSampleRate": 48000,
+    "getUserMedia": "ok",
+    "recognizerParams": {
+      "sampleRateHz": 44100,
+      "fftSize": 1024,
+      "spectrogramDurationMillis": 998.4580498866213
+    },
+    "wordLabels": 20,
+    "speechCommands": {
+      "ok": true,
+      "callbacksIn5s": 8,
+      "maxScore": 1
+    }
+  },
+  "pose": {
+    "n": 100,
+    "meanMs": 81.5,
+    "p50Ms": 82.1,
+    "p95Ms": 87.6,
+    "fps": 12.3,
+    "personDetectedFrames": 0,
+    "backend": "webgl"
+  },
+  "embed": {
+    "modelLoadMs": 1169,
+    "embeddingDim": 1280,
+    "n": 30,
+    "meanMs": 74,
+    "p50Ms": 73,
+    "p95Ms": 96.2,
+    "fps": 13.5
+  },
+  "train": {
+    "epochs": 50,
+    "batchSize": 16,
+    "rows": [
+      {
+        "samples": 100,
+        "trainSec": 18.8,
+        "tfPeakMB": 2.6,
+        "embeddingsMB": 0.5,
+        "leakedTensors": 23
+      },
+      {
+        "samples": 300,
+        "trainSec": 40.7,
+        "tfPeakMB": 4.6,
+        "embeddingsMB": 1.5,
+        "leakedTensors": 34
+      },
+      {
+        "samples": 500,
+        "trainSec": 70.9,
+        "tfPeakMB": 6.7,
+        "embeddingsMB": 2.6,
+        "leakedTensors": 45
+      },
+      {
+        "samples": 1000,
+        "trainSec": 131.2,
+        "tfPeakMB": 11.8,
+        "embeddingsMB": 5.1,
+        "leakedTensors": 56
+      }
+    ],
+    "jsHeapMB": 23.1
+  }
+}

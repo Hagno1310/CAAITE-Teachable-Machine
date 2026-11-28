@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Phiên bản | 0.2 (bản nháp để Mentor duyệt) |
+| Phiên bản | 0.3 (bản nháp để Mentor duyệt) |
 | Ngày | 2026-11-28 |
 | Chuẩn | ISO/IEC/IEEE 29148:2018 (thay thế IEEE 830) |
 | Trạng thái | Chờ duyệt |
@@ -13,6 +13,7 @@
 |---|---|---|
 | 0.1 | 2026-11-28 | Bản đầu tiên, tổng hợp từ buổi làm rõ yêu cầu (Q1–Q54) |
 | 0.2 | 2026-11-28 | Chốt tên sản phẩm "CAAITE Teachable Machine" (O-1, CON-05) |
+| 0.3 | 2026-11-28 | Cập nhật theo kết quả spike #1: R-01…R-04, O-2, FR-SMP-002/015 |
 
 ---
 
@@ -151,7 +152,7 @@ Mỗi yêu cầu có mã ổn định. **Không đánh lại mã**; yêu cầu b
 | Mã | Yêu cầu | Ưu tiên | Tiêu chí chấp nhận |
 |---|---|---|---|
 | FR-SMP-001 | Ghi mẫu từ webcam bằng cách giữ nút | M | Giữ nút Ghi thì thêm mẫu liên tục theo FPS đã đặt; nhả nút thì dừng |
-| FR-SMP-002 | Thiết lập ghi: FPS, chế độ giữ để ghi, Delay, Duration | S | Khi tắt chế độ giữ để ghi, bấm một lần sẽ đếm ngược theo Delay rồi ghi trong khoảng Duration |
+| FR-SMP-002 | Thiết lập ghi: FPS, chế độ giữ để ghi, Delay, Duration | S | Khi tắt chế độ giữ để ghi, bấm một lần sẽ đếm ngược theo Delay rồi ghi trong khoảng Duration. FPS mặc định trên Android = 10; embedding tính qua hàng đợi bất đồng bộ (spike #1: khoảng 74 ms/mẫu) |
 | FR-SMP-003 | Chọn camera và lật hình | M | Liệt kê các camera có sẵn; Android có nút chuyển camera trước/sau; có nút lật ngang |
 | FR-SMP-004 | Tải ảnh lên (chọn file hoặc kéo thả) | M | Nhận png/jpg/jpeg/bmp; ảnh được cắt vuông ở giữa rồi thu về 224 px |
 | FR-SMP-005 | Báo cáo khi nhập | M | Sau mỗi lần nhập hiện "Đã thêm X, bỏ qua Y"; xem chi tiết được lý do từng file bị bỏ |
@@ -164,7 +165,7 @@ Mỗi yêu cầu có mã ổn định. **Không đánh lại mã**; yêu cầu b
 | FR-SMP-012 | Bị ngắt giữa lúc ghi âm | C | Bỏ đoạn 1 giây đang dở, giữ các đoạn đã đủ |
 | FR-SMP-013 | Chỉ nhận gói mẫu âm thanh do ứng dụng tạo | C | Gói không đúng định dạng thì bị từ chối |
 | FR-SMP-014 | Nhập file wav bên ngoài | C | Cắt hoặc chèn thêm để đủ 1 giây; cần một yêu cầu riêng khi triển khai |
-| FR-SMP-015 | Cảnh báo khi có nhiều mẫu trên Android | S | Hơn 500 mẫu mỗi dự án thì hiện cảnh báo, không chặn. Ngưỡng sẽ hiệu chỉnh sau spike |
+| FR-SMP-015 | Cảnh báo khi có nhiều mẫu trên Android | S | Hơn 500 mẫu mỗi dự án thì hiện cảnh báo "Huấn luyện có thể mất hơn 1 phút", không chặn. Ngưỡng tính theo thời gian, không theo bộ nhớ ([spike #1](./spikes/01-android-webview.md)) |
 
 #### 3.2.4 Huấn luyện (TRN)
 | Mã | Yêu cầu | Ưu tiên | Tiêu chí chấp nhận |
@@ -343,10 +344,10 @@ Cấu trúc file `.tmc` xem [ADR-0004](./adr/0004-tmc-project-format.md).
 ### 5.3 Rủi ro
 | Mã | Rủi ro | Khả năng | Ảnh hưởng | Cách giảm |
 |---|---|---|---|---|
-| R-01 | Micro qua WebAudio trong Android WebView không chạy hoặc bị méo | Trung bình | Cao (Audio) | **Spike ở tuần đầu**. Nếu thất bại, Audio trên Android chuyển sang Won't |
-| R-02 | PoseNet quá chậm trên máy Android yếu | Trung bình | Trung bình | Spike đo FPS; giảm độ phân giải đầu vào; ghi yêu cầu cấu hình tối thiểu |
-| R-03 | Sample rate khác nhau giữa các thiết bị làm sai đầu vào của Speech Commands | Trung bình | Trung bình | Chuẩn hoá sample rate; thêm vào spike R-01 |
-| R-04 | Thiếu bộ nhớ khi huấn luyện trên điện thoại | Trung bình | Trung bình | Tính embedding ngay khi thu mẫu, cảnh báo khi có > 500 mẫu, FR-TRN-008 |
+| R-01 | Micro qua WebAudio trong Android WebView không chạy hoặc bị méo | ~~Trung bình~~ **Đã xử lý** | Cao (Audio) | [spike #1](./spikes/01-android-webview.md): camera, micro và `BROWSER_FFT` chạy được trên máy tầm trung → giữ Audio. Máy yếu: #16 |
+| R-02 | PoseNet quá chậm trên máy Android yếu | Trung bình | Trung bình | Máy tầm trung: 12.3 fps ([spike #1](./spikes/01-android-webview.md)). Máy yếu chưa đo (#16); nếu < 8 fps thì giảm inputResolution khi chạy thử |
+| R-03 | Sample rate khác nhau giữa các thiết bị làm sai đầu vào của Speech Commands | **Xác nhận** | Trung bình | Máy cho 48 kHz, mô hình cần 44,1 kHz ([spike #1](./spikes/01-android-webview.md)). Dùng `AudioContext({sampleRate: 44100})`, dự phòng resample; kiểm chứng ở #14 |
+| R-04 | Thiếu bộ nhớ khi huấn luyện trên điện thoại | ~~Trung bình~~ **Thấp** | Trung bình | 1000 mẫu chỉ tốn khoảng 12 MB ([spike #1](./spikes/01-android-webview.md)). Phải giải phóng optimizer để tránh rò rỉ tensor (NFR-REL-002) |
 | R-05 | Tự viết lại lớp huấn luyện nhưng đầu ra lệch so với thư viện gốc | Thấp | Cao | Test tương thích trên CI ngay từ prototype |
 | R-06 | Windows SmartScreen chặn file EXE chưa ký | Cao | Thấp | Ghi hướng dẫn "More info → Run anyway"; ký code để sau v1 |
 | R-07 | Tệp mô hình nền đóng gói sẵn làm ứng dụng nặng | Thấp | Thấp | Chỉ đóng gói đúng các biến thể cần dùng |
@@ -355,5 +356,5 @@ Cấu trúc file `.tmc` xem [ADR-0004](./adr/0004-tmc-project-format.md).
 | # | Câu hỏi | Khi nào chốt |
 |---|---|---|
 | O-1 | ~~Tên sản phẩm~~ Đã chốt: **CAAITE Teachable Machine** (2026-11-28) | – |
-| O-2 | Ngưỡng cảnh báo số mẫu trên Android (tạm 500) | Sau spike R-02/R-04 |
+| O-2 | ~~Ngưỡng cảnh báo số mẫu~~ Đã chốt **500** theo thời gian huấn luyện ([spike #1](./spikes/01-android-webview.md)); xem lại khi có số liệu máy yếu | #16 |
 | O-3 | Cấu trúc file `.tm` của bản gốc (FR-PRJ-010) | Khi bắt đầu làm mục Could |

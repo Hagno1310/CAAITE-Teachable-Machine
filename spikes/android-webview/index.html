@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Spike #1</title>
+<style>
+  body { font: 14px system-ui; background: #0b0c0e; color: #fff; margin: 0; padding: 16px; }
+  button { font: inherit; padding: 12px 16px; margin: 4px 4px 4px 0; border: 0; border-radius: 10px; background: #f2f2f2; color: #333; min-height: 44px; }
+  video { width: 100%; max-width: 320px; background: #131416; display: block; margin: 8px 0; }
+  pre { white-space: pre-wrap; background: #131416; padding: 12px; border-radius: 12px; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1 style="font-weight:400">Spike #1 – Android WebView</h1>
+<div>
+  <button data-t="info">0. Thiết bị</button>
+  <button data-t="camera">A. Camera</button>
+  <button data-t="mic">B. Micro + speech-commands</button>
+  <button data-t="pose">C. PoseNet FPS</button>
+  <button data-t="embed">D. MobileNet embedding</button>
+  <button data-t="train">E. Bộ nhớ huấn luyện</button>
+  <button data-t="all">Chạy tất cả</button>
+  <button id="copy">Sao chép JSON</button>
+</div>
+<video id="v" playsinline muted></video>
+<pre id="out">Bấm một nút để chạy.</pre>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
