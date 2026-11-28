@@ -1,4 +1,4 @@
-# TM Clone
+# CAAITE Teachable Machine
 
 Ứng dụng giúp người không chuyên tự dạy máy tính nhận biết ảnh, tư thế hoặc âm thanh bằng mẫu do chính họ thu, ngay trên máy và không cần mạng.
 

@@ -5,9 +5,9 @@
 
 Source measurements are normalized; roles and recommendations are interpreted. Font summary lists are independent, not paired by position. HTML examples are reconstructions, not source components.
 
-> **TM Clone:** this file is the design source of truth. The upstream style reference below provides the *visual language* only (tokens, type, density). Where it conflicts with the **App Layer** section, the App Layer wins. Name, logo and illustrations are our own — do not reproduce the source brand.
+> **CAAITE Teachable Machine:** this file is the design source of truth. The upstream style reference below provides the *visual language* only (tokens, type, density). Where it conflicts with the **App Layer** section, the App Layer wins. Name, logo and illustrations are our own — do not reproduce the source brand.
 
-## App Layer — TM Clone
+## App Layer — CAAITE Teachable Machine
 
 Applies the language below to an offline ML-training app for beginners: same calm dark surfaces, softened by per-class colour, empty-state illustrations and inline guidance. Requirement IDs refer to [docs/SRS.md](docs/SRS.md); screens to [docs/UI-SPEC.md](docs/UI-SPEC.md).
 
@@ -113,7 +113,7 @@ Default operates in a dark control-room language: near-black canvas, hairline bo
 | Signal Blue | `#3b82f6` | `--color-signal-blue` | Brand accent — active nav indicators, link highlights, icon fills, active card borders. The one true chromatic color; used 21 times as fills, borders, and background tints |
 | Arc Blue | `#60a5fa` | `--color-arc-blue` | Light blue text accent, informational highlights, node icons in workflow diagrams |
 | Ring Blue | `#93c5fd` | `--color-ring-blue` | Focus rings, active card outline borders, selection state outlines at low alpha |
-| Mint | `#4ade80` | `--color-mint` | **Status: success** — text, outline and dot for done/ok states (TM Clone decision, see App Layer) |
+| Mint | `#4ade80` | `--color-mint` | **Status: success** — text, outline and dot for done/ok states (CAAITE Teachable Machine decision, see App Layer) |
 | Fern | `#22c55e` | `--color-fern` | **Status: success** — low-alpha wash behind success content |
 | Coral | `#f87171` | `--color-coral` | **Status: error / destructive** — error text, invalid outlines, destructive button labels |
 | Ember | `#ea580c` | `--color-ember` | Decorative icon accent — orange chromatic chip in product mockups |

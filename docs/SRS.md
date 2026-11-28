@@ -1,8 +1,8 @@
-# Đặc tả yêu cầu phần mềm (SRS): TM Clone
+# Đặc tả yêu cầu phần mềm (SRS): CAAITE Teachable Machine
 
 | | |
 |---|---|
-| Phiên bản | 0.1 (bản nháp để Mentor duyệt) |
+| Phiên bản | 0.2 (bản nháp để Mentor duyệt) |
 | Ngày | 2026-11-28 |
 | Chuẩn | ISO/IEC/IEEE 29148:2018 (thay thế IEEE 830) |
 | Trạng thái | Chờ duyệt |
@@ -12,16 +12,17 @@
 | Phiên bản | Ngày | Nội dung |
 |---|---|---|
 | 0.1 | 2026-11-28 | Bản đầu tiên, tổng hợp từ buổi làm rõ yêu cầu (Q1–Q54) |
+| 0.2 | 2026-11-28 | Chốt tên sản phẩm "CAAITE Teachable Machine" (O-1, CON-05) |
 
 ---
 
 ## 1. Giới thiệu
 
 ### 1.1 Mục đích
-Tài liệu này đặc tả yêu cầu cho **TM Clone**, bản làm lại của Google Teachable Machine (sau đây gọi là "bản gốc"). TM Clone chạy offline dưới dạng ứng dụng Windows (`.exe`) và Android (`.apk`). Người đọc gồm Mentor (người duyệt), nhóm phát triển và người kiểm thử.
+Tài liệu này đặc tả yêu cầu cho **CAAITE Teachable Machine**, bản làm lại của Google Teachable Machine (sau đây gọi là "bản gốc"). CAAITE Teachable Machine chạy offline dưới dạng ứng dụng Windows (`.exe`) và Android (`.apk`). Người đọc gồm Mentor (người duyệt), nhóm phát triển và người kiểm thử.
 
 ### 1.2 Phạm vi
-TM Clone cho phép người dùng tạo **mô hình** phân loại ảnh, tư thế hoặc âm thanh bằng **mẫu** tự thu. Toàn bộ việc thu mẫu, huấn luyện, chạy thử và xuất mô hình diễn ra trên thiết bị, không cần kết nối mạng và không cần tài khoản.
+CAAITE Teachable Machine cho phép người dùng tạo **mô hình** phân loại ảnh, tư thế hoặc âm thanh bằng **mẫu** tự thu. Toàn bộ việc thu mẫu, huấn luyện, chạy thử và xuất mô hình diễn ra trên thiết bị, không cần kết nối mạng và không cần tài khoản.
 
 **Mục tiêu:**
 1. Tái hiện quy trình Gather → Train → Preview → Export của bản gốc.
@@ -70,7 +71,7 @@ TM Clone cho phép người dùng tạo **mô hình** phân loại ảnh, tư th
 | CON-02 | Một codebase: React + TypeScript + Vite + Tailwind v4; TensorFlow.js 4.x |
 | CON-03 | Đóng gói: Electron (Windows 10/11 x64) và Capacitor (Android 8.0 / API 26 trở lên) |
 | CON-04 | Mô hình nền (MobileNet v2 α0.35, PoseNet, Speech Commands) **đóng gói sẵn trong ứng dụng** |
-| CON-05 | Không dùng tên, logo hay thương hiệu của Google; giao diện theo [DESIGN.md](../DESIGN.md) |
+| CON-05 | Tên sản phẩm: **CAAITE Teachable Machine**. Không dùng logo hay nhận diện thương hiệu của Google, và không ngụ ý được Google bảo trợ (ghi rõ trong trang Giới thiệu: "dựa trên ý tưởng Google Teachable Machine"); giao diện theo [DESIGN.md](../DESIGN.md) |
 | CON-06 | Code mẫu lấy từ repo của Google phải tuân thủ license Apache-2.0 và ghi nguồn |
 
 #### 1.3.5 Giả định và phụ thuộc
@@ -353,6 +354,6 @@ Cấu trúc file `.tmc` xem [ADR-0004](./adr/0004-tmc-project-format.md).
 ### 5.4 Câu hỏi còn mở
 | # | Câu hỏi | Khi nào chốt |
 |---|---|---|
-| O-1 | Tên sản phẩm chính thức (tạm gọi "TM Clone") | Trước khi làm UI hi-fi |
+| O-1 | ~~Tên sản phẩm~~ Đã chốt: **CAAITE Teachable Machine** (2026-11-28) | – |
 | O-2 | Ngưỡng cảnh báo số mẫu trên Android (tạm 500) | Sau spike R-02/R-04 |
 | O-3 | Cấu trúc file `.tm` của bản gốc (FR-PRJ-010) | Khi bắt đầu làm mục Could |

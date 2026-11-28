@@ -1,4 +1,4 @@
-# Đặc tả giao diện (UI-SPEC): TM Clone
+# Đặc tả giao diện (UI-SPEC): CAAITE Teachable Machine
 
 > Mô tả **màn hình, luồng, trạng thái và tương tác**. Phần nhìn (màu, chữ, khoảng cách, chuyển động) lấy từ [DESIGN.md](../DESIGN.md). Yêu cầu và mã FR/NFR theo [SRS](./SRS.md); thuật ngữ theo [GLOSSARY](../GLOSSARY.md).
 > Bản hi-fi được dựng trực tiếp bằng code và phải qua [design gate](./DESIGN-REVIEW.md).

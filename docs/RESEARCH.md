@@ -93,7 +93,7 @@ Code mẫu có sẵn theo từng loại dự án (theo `snippets/markdown/index.
 6. Chỉ có phân loại (classification), không có object detection hay regression.
 7. Không tự lưu: đóng tab là mất dữ liệu.
 
-## 6. Hệ quả đối với TM Clone
+## 6. Hệ quả đối với CAAITE Teachable Machine
 
 | Phát hiện | Quyết định | Tham chiếu |
 |---|---|---|
