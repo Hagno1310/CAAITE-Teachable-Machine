@@ -46,7 +46,7 @@ test('save with Ctrl+S, reopen from the start screen: classes, samples and model
   await page.locator('body').click({ position: { x: 5, y: 300 } }); // focus out of inputs so Ctrl+S reaches the app
   const file = await saveWithCtrlS(page);
   expect(file.name).toBe('Du an chua dat ten.tmc');
-  await expect(page.getByText('Đã lưu “Du an chua dat ten”.')).toBeVisible();
+  await expect(page.getByText('Đã lưu “Dự án chưa đặt tên”.')).toBeVisible(); // a download keeps the user's name
   await expect(title).not.toContainText('•');
 
   // Back to start (nothing unsaved → no question), then reopen.
