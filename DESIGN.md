@@ -89,6 +89,7 @@ Rules:
 | **Toast** | Elevated panel, `--radius-md`, max-width 360px; Undo variant has 2px Signal Blue countdown bar (`scaleX` 1→0 over 5s) |
 | **Dialog / Sheet** | Panel elevation, `--radius-lg`; scrim Void @ 60% + blur 6px (desktop only). Destructive confirm = Coral label on ghost; default focus on safe action |
 | **Stepper (mobile)** | 48px bar, 3 steps; active = Snow label + 2px Signal Blue underline; done = Mint ✓; locked = Ash |
+| **Flow connector** (desktop ≥1024px, #18) | SVG behind the cards. Class → Training: cubic S-curve, 1.5px `rgba(255,255,255,0.16)`, 3.5px class-colour dot at the card edge (header line). Training → Preview: same curve, Signal Blue once a current model exists. Disabled class: `4 4` dash, opacity 0.35. Training: `flow-pulse` opacity 1↔0.35, 1.2s, 120ms stagger, motion-safe only. Never part of the hit area (`pointer-events: none`) |
 | **Under-the-hood charts** | Follow `dataviz` skill; train series solid, test series dashed; confusion matrix single-hue Signal Blue ramp with numbers in every cell |
 
 **Not used from source:** Announcement Bar, Logo Strip, Footer, Product Mockup Card, Icon Tile, Nav Header (replaced by app top bar 48px).

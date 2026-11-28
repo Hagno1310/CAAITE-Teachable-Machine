@@ -46,6 +46,7 @@ export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onTog
   return (
     <section
       aria-label={cls.name}
+      data-flow="class" data-class-id={cls.id}
       onDragOver={(e) => { e.preventDefault(); if (!disabled && !busy) setDragOver(true); }}
       onDragLeave={() => setDragOver(false)}
       onDrop={onDrop}

@@ -22,7 +22,7 @@ export function TrainPanel({ readiness, state, canStart, onTrain }: {
     : null;
 
   return (
-    <section aria-labelledby="train-title" className="bg-graphite rounded-md hairline shadow-panel p-4 sm:p-5">
+    <section aria-labelledby="train-title" data-flow="train" className="bg-graphite rounded-md hairline shadow-panel p-4 sm:p-5">
       <h2 id="train-title" className="text-base font-[450]">{t.train.title}</h2>
       <button type="button" onClick={onTrain} disabled={!readiness.ok || training || !canStart}
         aria-describedby="train-status"

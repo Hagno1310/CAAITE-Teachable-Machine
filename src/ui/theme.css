@@ -121,3 +121,9 @@
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }
 }
+
+/* Data-flow lines while training (#18): opacity only (NFR-MOT-002). */
+@keyframes flow-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}

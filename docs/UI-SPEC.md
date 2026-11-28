@@ -66,7 +66,15 @@ Trên mobile, S1 là stepper: **① Thu mẫu → ② Huấn luyện → ③ Ch�
 │ [+ Thêm lớp]         │                 │ [Xuất mô hình]               │
 └──────────────────────┴────────────────┴─────────────────────────────┘
 ```
-Có đường nối mảnh (0.5–1 px) từ các thẻ lớp tới panel Huấn luyện, gợi lại sơ đồ luồng dữ liệu của bản gốc.
+**Sơ đồ luồng (#18, như bản gốc):**
+- Mỗi thẻ lớp có một đường cong mảnh (1,5 px, trắng 16%) đi từ mép phải, ngang dòng tiêu đề thẻ, hội tụ vào mép trái của Huấn luyện. Đầu đường có chấm màu lớp.
+- Một đường nối từ Huấn luyện sang Chạy thử.
+- Lớp tạm tắt: nét đứt, mờ 35%.
+- Đang huấn luyện: các đường của lớp đang bật nhấp nháy opacity, lệch pha 120 ms giữa các lớp; tắt khi bật reduced-motion.
+- Đã huấn luyện và mô hình chưa cũ: đường Huấn luyện → Chạy thử chuyển sang Signal Blue.
+- Huấn luyện và Chạy thử **sticky, căn giữa theo chiều dọc màn hình**; cột tự cuộn nếu thẻ cao hơn màn hình. Cột lớp cũng căn giữa khi ngắn hơn màn hình.
+- Đường được vẽ lại khi cuộn, đổi kích thước, hoặc thay đổi danh sách lớp. Dưới 1024 px không vẽ đường.
+- Nút **Xuất mô hình** nằm ở đầu thẻ Chạy thử.
 
 **768–1023 px:** hai cột. Cột trái là Lớp; cột phải xếp chồng Huấn luyện ở trên, Chạy thử ở dưới.
 **< 768 px:** stepper 1 cột (§2).
@@ -117,7 +125,7 @@ Riêng **Audio**: thay khung webcam bằng spectrogram chạy ngang; nút "Ghi 5
 | Nguồn ▾ | Webcam / Micro / File. [⏻] bật/tắt nguồn và giải phóng thiết bị |
 | Thanh độ tin cậy | Mỗi lớp một thanh: chấm màu, tên, thanh màu lớp, **số %** (NFR-A11Y-005). Giá trị nội suy với hệ số khoảng 0.25 mỗi khung hình |
 | Lớp dẫn đầu | Thanh cao nhất có tên đổi sang chữ Snow, các thanh khác Fog. Không nhảy thứ tự, thứ tự luôn theo thứ tự lớp |
-| Nút "Xuất mô hình" | Mở M3. Nếu mô hình cũ thì hỏi xác nhận trước |
+| Nút "Xuất mô hình" (đầu thẻ) | Mở M3. Nếu mô hình cũ thì hỏi xác nhận trước |
 
 **Trạng thái:** chưa có mô hình (minh hoạ nhỏ + "Hãy huấn luyện mô hình ở bước trước…") · đang huấn luyện (khung mờ + "Đang huấn luyện…") · nguồn tắt · đang chạy · lỗi thiết bị (như §4.4).
 

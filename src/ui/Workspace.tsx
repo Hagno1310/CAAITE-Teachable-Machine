@@ -9,6 +9,7 @@ import type { ProjectType } from '../core/projectTypes';
 import { trainingReadiness } from '../core/training';
 import { ClassCard, type ImportProgress } from './ClassCard';
 import { ExportDialog } from './ExportDialog';
+import { FlowConnectors } from './FlowConnectors';
 import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
 import { BackIcon, PlusIcon } from './icons';
@@ -45,6 +46,7 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
   const deletedClasses = useRef(new Set<string>()); // stops a running import into a class that was deleted
   const [confirmClear, setConfirmClear] = useState<string | null>(null); // class id
   const [drawerFor, setDrawerFor] = useState<string | null>(null); // class id
+  const mainRef = useRef<HTMLElement>(null);
 
   // Async work (imports, recording, training, preview) may finish after the user leaves the workspace.
   const alive = useRef(true);
@@ -164,15 +166,21 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
     : null;
 
   return (
-    <div className="min-h-full flex flex-col">
+    <div className="relative min-h-full flex flex-col">
       <TopBar title={t.start[type].title} leading={<IconButton label={t.workspace.back} onClick={onBack}><BackIcon /></IconButton>} />
       {base !== 'ready' && (
-        <p role="status" className={`px-4 sm:px-6 py-2 text-[13px] ${base === 'error' ? 'text-coral' : 'text-fog'}`}>
+        // Overlaid under the top bar: in the flow it would push the viewport-height columns into a page scroll.
+        <p role="status" className={`absolute top-12 inset-x-0 z-10 px-4 sm:px-6 py-2 bg-void/90 text-[13px] ${base === 'error' ? 'text-coral' : 'text-fog'}`}>
           {base === 'error' ? t.workspace.baseFailed : t.workspace.loadingBase}
         </p>
       )}
-      <main className="flex-1 w-full p-3 sm:p-6 grid gap-3 sm:gap-4 lg:grid-cols-[minmax(320px,1.2fr)_minmax(240px,300px)_minmax(300px,1fr)] items-start">
-        <div className="grid gap-3 sm:gap-4">
+      {/* ≥1024px: a data-flow diagram (UI-SPEC §4.1, #18): classes → Training → Preview, the right two columns
+          sticky and vertically centred, joined by FlowConnectors. Narrower screens stack (stepper: #12). */}
+      <main ref={mainRef} className="relative flex-1 w-full p-3 sm:p-6 lg:px-10 lg:py-0 grid gap-3 sm:gap-4 lg:gap-x-12 xl:gap-x-20 2xl:gap-x-28 lg:justify-center items-start
+        lg:grid-cols-[minmax(300px,440px)_minmax(220px,280px)_minmax(300px,420px)]">
+        <FlowConnectors container={mainRef} classes={project.classes} training={training}
+          trained={!!model && !training && trainedProject.current === project} />
+        <div className="relative grid gap-3 sm:gap-4 lg:py-6 lg:min-h-[calc(100dvh-48px)] lg:content-center">
           {project.classes.map((c) => (
             <ClassCard key={c.id} cls={c} disabled={base !== 'ready' || training} progress={imports[c.id]} onFiles={(f) => addFiles(c.id, f)}
               captureOpen={captureFor === c.id}
@@ -194,11 +202,15 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
           </button>
           {ops.tooManyClasses(project) && <p role="status" className="text-[13px] text-chalk pl-3 border-l-2 border-signal-blue">{t.classCard.tooMany}</p>}
         </div>
-        <div className="lg:sticky lg:top-16">
+        <div data-flow-scroll className="relative lg:sticky lg:top-12 lg:h-[calc(100dvh-48px)] lg:flex lg:flex-col lg:overflow-y-auto lg:py-6 lg:px-8 lg:-mx-8">
+          <div className="lg:my-auto">
           <TrainPanel readiness={trainingReadiness(project)} state={train} canStart={base === 'ready' && !importing && pendingFrames === 0} onTrain={onTrain} />
+          </div>
         </div>
-        <div className="lg:sticky lg:top-16">
+        <div data-flow-scroll className="relative lg:sticky lg:top-12 lg:h-[calc(100dvh-48px)] lg:flex lg:flex-col lg:overflow-y-auto lg:py-6 lg:px-8 lg:-mx-8">
+          <div className="lg:my-auto">
           <PreviewPanel classes={classMeta} classify={classify} cameraBusy={captureFor !== null} onExport={() => setExportOpen(true)} />
+          </div>
         </div>
       </main>
 
