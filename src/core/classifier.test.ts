@@ -22,8 +22,8 @@ describe('trainClassifier + predict (FR-TRN-002/005, FR-PRV-002)', () => {
     const model = await trainClassifier(project, { ...DEFAULT_SETTINGS.image, epochs: 30 }, { random: seededRandom(1), onEpoch: (e) => epochs.push(e) });
     expect(model.classIds).toEqual(['A', 'B']); // disabled classes are not part of the model
     expect(epochs).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
-    const pA = predict(model, near(1));
-    const pB = predict(model, near(-1));
+    const pA = await predict(model, near(1));
+    const pB = await predict(model, near(-1));
     expect(pA[0]).toBeGreaterThan(0.9);
     expect(pB[1]).toBeGreaterThan(0.9);
     expect(pA[0] + pA[1]).toBeCloseTo(1, 5);
@@ -33,7 +33,7 @@ describe('trainClassifier + predict (FR-TRN-002/005, FR-PRV-002)', () => {
   it('leaves no tensors behind after training, predicting and disposing (NFR-REL-002)', async () => {
     const before = tf.memory().numTensors;
     const model = await trainClassifier(project, { ...DEFAULT_SETTINGS.image, epochs: 3 }, { random: seededRandom(2) });
-    predict(model, near(1));
+    await predict(model, near(1));
     model.dispose();
     expect(tf.memory().numTensors).toBe(before);
   });

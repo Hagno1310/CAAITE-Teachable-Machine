@@ -7,6 +7,7 @@ import { useCamera } from './useCamera';
 
 export type ClassMeta = { id: string; name: string; color: number };
 type Source = 'webcam' | 'file';
+const PREDICT_INTERVAL_MS = 1000 / 15;
 
 /** Preview (UI-SPEC §4.6). `classify` returns confidences in `classes` order; null classes = no model yet. */
 export function PreviewPanel({ classes, classify, cameraBusy }: {
@@ -55,17 +56,21 @@ function WebcamPreview({ classes, classify, on, onToggle }: { classes: ClassMeta
   const run = useRef(classify);
   run.current = classify;
 
-  // Predict as fast as the model allows; ease the bars towards the latest result every frame (FR-PRV-003).
+  // Predict ~15×/s (NFR-PERF-004) rather than flat out: an unthrottled loop starves the GPU and drops UI frames
+  // (measured 49.6 fps on Intel UHD). Bars ease towards the latest result every frame (FR-PRV-003).
   useEffect(() => {
     if (!live) return;
     let raf = 0;
     let inflight = false;
+    let lastStart = 0;
     let target: number[] = [];
     let current: number[] = [];
     const loop = () => {
       const v = cam.videoRef.current;
-      if (!inflight && v && v.videoWidth > 0) {
+      const now = performance.now();
+      if (!inflight && now - lastStart >= PREDICT_INTERVAL_MS && v && v.videoWidth > 0) {
         inflight = true;
+        lastStart = now;
         run.current(grabFrame(v, flip)).then((p) => { target = p; }, () => {}).finally(() => { inflight = false; });
       }
       if (target.length) {

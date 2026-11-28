@@ -76,7 +76,11 @@ export async function trainClassifier(project: Project, settings: TrainingSettin
   return { classIds: classes.map((c) => c.id), head, dispose: () => head.dispose() };
 }
 
-/** Confidence per class (FR-PRV-002), in `model.classIds` order. */
-export function predict(model: TrainedModel, embedding: Float32Array): number[] {
-  return tf.tidy(() => Array.from((model.head.predict(tf.tensor2d(embedding, [1, embedding.length])) as tf.Tensor).dataSync()));
+/**
+ * Confidence per class (FR-PRV-002), in `model.classIds` order. Async readback: `dataSync()` would block the
+ * main thread on the GPU every prediction and drop a UI frame each time (NFR-MOT-004).
+ */
+export async function predict(model: TrainedModel, embedding: Float32Array): Promise<number[]> {
+  const out = tf.tidy(() => model.head.predict(tf.tensor2d(embedding, [1, embedding.length])) as tf.Tensor);
+  try { return Array.from(await out.data()); } finally { out.dispose(); }
 }
