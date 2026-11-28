@@ -18,6 +18,7 @@ import { initBackend, switchToWasm, type Backend } from './backend';
 import { ClassCard, type ImportProgress, type SkipReason } from './ClassCard';
 import { ExportDialog } from './ExportDialog';
 import { FlowConnectors } from './FlowConnectors';
+import { ModelInsights } from './ModelInsights';
 import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
 import { BackIcon, PlusIcon } from './icons';
@@ -69,6 +70,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
   const [captureFor, setCaptureFor] = useState<string | null>(null); // one camera capture open at a time
   const [pendingFrames, setPendingFrames] = useState(0); // webcam frames still being embedded
   const [exportOpen, setExportOpen] = useState(false);
+  const [insightsOpen, setInsightsOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastState[]>([]);
   const pushToast = useCallback((t: Omit<ToastState, 'at'>) => setToasts((ts) => [...ts, { ...t, at: Date.now() + Math.random() }].slice(-MAX_TOASTS)), []);
   const dismissToast = useCallback((at: number) => setToasts((ts) => ts.filter((x) => x.at !== at)), []);
@@ -475,7 +477,8 @@ export function Workspace({ type, opened, onExit, onOpen }: {
             onTrain={onTrain} onStop={() => stopper.current?.abort()}
             settings={settings} defaults={DEFAULT_SETTINGS[type]} onSettings={setSettings}
             reducedBatch={(() => { const b = effectiveBatchSize(settings.batchSize, trainingSampleCount(project)); return b.reduced ? b.batchSize : null; })()}
-            modelStatus={status} canTryWasm={backend !== 'wasm'} onTryWasm={onTryWasm} />
+            modelStatus={status} canTryWasm={backend !== 'wasm'} onTryWasm={onTryWasm}
+            hasModel={!!model} onInsights={model?.report ? () => setInsightsOpen(true) : null} />
           </div>
         </div>
         <div data-flow-scroll className="relative lg:sticky lg:top-12 lg:h-[calc(100dvh-48px)] lg:flex lg:flex-col lg:overflow-y-auto lg:py-6 lg:px-8 lg:-mx-8">
@@ -502,6 +505,8 @@ export function Workspace({ type, opened, onExit, onOpen }: {
         }}
         onDiscard={() => { const leave = pendingLeave; setPendingLeave(null); leave?.run(); }}
         onCancel={() => setPendingLeave(null)} />
+
+      <ModelInsights open={insightsOpen && !!model?.report} report={model?.report ?? null} classes={classMeta ?? []} onClose={() => setInsightsOpen(false)} />
 
       <ImportReportDialog open={!!report} title={fmt(t.importReport.title, { name: report?.className ?? '' })}
         rows={(report?.rows ?? []).map((r) => ({ name: r.name, reason: t.importReport[r.reason] }))} onClose={() => setReport(null)} />

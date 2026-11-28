@@ -50,4 +50,17 @@ describe('trainClassifier + predict (FR-TRN-002/005, FR-PRV-002)', () => {
     expect(Math.max(...epochs)).toBeLessThanOrEqual(3);
     expect(tf.memory().numTensors).toBe(before);
   });
+  it('reports per-epoch history and an evaluation on the held-out 15% (FR-TRN-012/003)', async () => {
+    const p: Project = { type: 'image', classes: [cls('A', 1, 20), cls('B', -1, 20), cls('C', 3, 5)] };
+    const model = await trainClassifier(p, { ...DEFAULT_SETTINGS.image, epochs: 25 }, { random: seededRandom(5) });
+    const r = model.report!;
+    expect(r.history).toHaveLength(25);
+    expect(r.history.every((h) => typeof h.acc === 'number' && typeof h.loss === 'number' && typeof h.valAcc === 'number')).toBe(true);
+    // floor(15% of 20) = 3 test samples for A and B; C (5 samples) has none → N/A.
+    expect(r.confusion.map((row) => row.reduce((a, b) => a + b, 0))).toEqual([3, 3, 0]);
+    expect(r.confusion[0][0]).toBe(3);
+    expect(r.confusion[1][1]).toBe(3);
+    expect(r.perClass).toEqual([1, 1, null]);
+    model.dispose();
+  });
 });

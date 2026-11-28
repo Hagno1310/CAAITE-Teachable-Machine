@@ -14,7 +14,7 @@ export type TrainState =
   | { status: 'error'; kind: TrainingErrorKind; message: string };
 
 /** Training panel (UI-SPEC §4.5): start/stop, settings, progress, stale banner, recoverable errors. */
-export function TrainPanel({ readiness, state, canStart, onTrain, onStop, settings, defaults, onSettings, reducedBatch, modelStatus, canTryWasm, onTryWasm }: {
+export function TrainPanel({ readiness, state, canStart, onTrain, onStop, settings, defaults, onSettings, reducedBatch, modelStatus, canTryWasm, onTryWasm, onInsights, hasModel }: {
   readiness: Readiness;
   state: TrainState;
   /** Base model loaded and no import/recording in flight. */
@@ -29,6 +29,9 @@ export function TrainPanel({ readiness, state, canStart, onTrain, onStop, settin
   modelStatus: ModelStatus;
   canTryWasm: boolean;
   onTryWasm: () => void;
+  /** Opens D1; null when there is no report to show (no model yet, or one loaded from a file). */
+  onInsights: (() => void) | null;
+  hasModel: boolean;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -87,6 +90,12 @@ export function TrainPanel({ readiness, state, canStart, onTrain, onStop, settin
       )}
 
       <div className="mt-4 border-t-[length:var(--hairline)] border-[var(--line)] pt-2">
+        <button type="button" onClick={onInsights ?? undefined} disabled={!onInsights || training}
+          className="w-full min-h-11 flex items-center justify-between text-fog hover:text-snow disabled:opacity-40 disabled:hover:text-fog">
+          {t.insights.open}
+          <span aria-hidden="true">›</span>
+        </button>
+        {hasModel && !onInsights && <p className="-mt-1 mb-1 text-[12px] text-fog">{t.insights.unavailable}</p>}
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="train-settings"
           className="w-full min-h-11 flex items-center justify-between text-fog hover:text-snow">
           {t.train.settings}

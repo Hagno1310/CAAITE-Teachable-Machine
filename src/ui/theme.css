@@ -102,6 +102,8 @@
   --color-class-6: #a3e635;
   --color-class-7: #7dd3fc;
   --color-class-8: #fda4af;
+  /* Chart series (D1), validated with the dataviz palette validator on #131416 together with signal-blue. */
+  --color-ember: #ea580c;
 }
 
 @theme {

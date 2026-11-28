@@ -2,6 +2,7 @@
 import * as tf from '@tensorflow/tfjs';
 import type { Project } from './project';
 import type { ProjectType } from './projectTypes';
+import { confusionMatrix, perClassAccuracy } from './evaluation';
 import { splitTrainTest } from './training';
 
 export type TrainingSettings = { epochs: number; batchSize: number; learningRate: number };
@@ -15,10 +16,15 @@ export const DEFAULT_SETTINGS: Record<ProjectType, TrainingSettings> = {
 
 export type EpochLogs = { loss: number; acc: number; valLoss?: number; valAcc?: number };
 
+/** "Under the hood" (FR-TRN-012): per-epoch curves and an evaluation on the held-out test split. */
+export type TrainingReport = { history: EpochLogs[]; confusion: number[][]; perClass: (number | null)[] };
+
 export type TrainedModel = {
   /** Enabled class ids, in output order. */
   classIds: string[];
   head: tf.LayersModel;
+  /** Absent for a model loaded from a project file (the report is not saved). */
+  report?: TrainingReport;
   dispose(): void;
 };
 
@@ -57,6 +63,8 @@ export async function trainClassifier(project: Project, settings: TrainingSettin
   signal?.addEventListener('abort', stop);
   const [xs, ys] = toTensors(train);
   const val = test.length ? toTensors(test) : null;
+  const history: EpochLogs[] = [];
+  let predicted: number[] = [];
   try {
     await head.fit(xs, ys, {
       epochs: settings.epochs,
@@ -65,11 +73,22 @@ export async function trainClassifier(project: Project, settings: TrainingSettin
       validationData: val ? [val[0], val[1]] : undefined,
       callbacks: {
         onEpochEnd: async (epoch, logs = {}) => {
-          onEpoch?.(epoch + 1, { loss: logs.loss, acc: logs.acc, valLoss: logs.val_loss, valAcc: logs.val_acc });
+          const entry = { loss: logs.loss, acc: logs.acc, valLoss: logs.val_loss, valAcc: logs.val_acc };
+          history.push(entry);
+          onEpoch?.(epoch + 1, entry);
           await tf.nextFrame(); // keep the UI responsive between epochs
         },
       },
     });
+    if (val && !signal?.aborted) {
+      // The report is extra: if this pass fails (GPU memory), keep the trained model and report what we have.
+      try {
+        const out = tf.tidy(() => (head.predict(val[0]) as tf.Tensor).argMax(-1));
+        try { predicted = Array.from(await out.data()); } finally { out.dispose(); }
+      } catch {
+        predicted = [];
+      }
+    }
   } catch (e) {
     head.dispose();
     throw e;
@@ -83,7 +102,13 @@ export async function trainClassifier(project: Project, settings: TrainingSettin
     throw new DOMException('Training stopped', 'AbortError');
   }
 
-  return { classIds: classes.map((c) => c.id), head, dispose: () => head.dispose() };
+  const confusion = predicted.length ? confusionMatrix(test.map(([, l]) => l), predicted, classes.length) : confusionMatrix([], [], classes.length);
+  return {
+    classIds: classes.map((c) => c.id),
+    head,
+    report: { history, confusion, perClass: perClassAccuracy(confusion) },
+    dispose: () => head.dispose(),
+  };
 }
 
 /**
