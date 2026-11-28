@@ -1,11 +1,13 @@
 import * as tf from '@tensorflow/tfjs';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, predict, trainClassifier, type TrainedModel } from '../core/classifier';
+import { exportTfjsPackage } from '../core/export';
 import { loadImageEmbedder, type Embedder } from '../core/embedder';
 import { createProject, newId, type Project, type Sample } from '../core/project';
 import type { ProjectType } from '../core/projectTypes';
 import { trainingReadiness } from '../core/training';
 import { ClassCard, type ImportProgress } from './ClassCard';
+import { ExportDialog } from './ExportDialog';
 import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
 import { BackIcon, CloseIcon } from './icons';
@@ -39,6 +41,7 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
   modelRef.current = model;
   const [captureFor, setCaptureFor] = useState<string | null>(null); // one camera capture open at a time
   const [pendingFrames, setPendingFrames] = useState(0); // webcam frames still being embedded
+  const [exportOpen, setExportOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; at: number } | null>(null); // `at` restarts the timer for a repeated message
 
   // Async work (imports, recording, training, preview) may finish after the user leaves the workspace.
@@ -117,7 +120,7 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
   async function onTrain() {
     const settings = DEFAULT_SETTINGS[project.type];
     setCaptureFor(null); // release the camera: the preview needs it next, and exclusive cameras (Android) allow one opener
-    trainedProject.current = project;
+    const snapshot = project; // what this run trains on
     setTrain({ status: 'training', epoch: 0, total: settings.epochs });
     try {
       const trained = await trainClassifier(project, settings, {
@@ -125,9 +128,10 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
         onEpoch: (epoch) => alive.current && setTrain({ status: 'training', epoch, total: settings.epochs }),
       });
       if (!alive.current) return trained.dispose(); // left the workspace mid-training: free the head (NFR-REL-002)
+      trainedProject.current = snapshot; // only on success: a failed run keeps the old model *and* its staleness
       setModel(trained);
       // A frame that was still embedding may have landed during training: then the model is already behind.
-      setTrain(latestProject.current === project ? { status: 'done' } : { status: 'idle' });
+      setTrain(latestProject.current === snapshot ? { status: 'done' } : { status: 'idle' });
     } catch (e) {
       if (alive.current) setTrain({ status: 'error', message: e instanceof Error ? e.message : String(e) });
     }
@@ -161,9 +165,17 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
           <TrainPanel readiness={trainingReadiness(project)} state={train} canStart={base === 'ready' && !importing && pendingFrames === 0} onTrain={onTrain} />
         </div>
         <div className="lg:sticky lg:top-16">
-          <PreviewPanel classes={classMeta} classify={classify} cameraBusy={captureFor !== null} />
+          <PreviewPanel classes={classMeta} classify={classify} cameraBusy={captureFor !== null} onExport={() => setExportOpen(true)} />
         </div>
       </main>
+
+      <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)}
+        stale={!!model && trainedProject.current !== project}
+        build={() => {
+          const e = embedder.current, m = modelRef.current;
+          if (!e || !m || !classMeta) return Promise.reject(new Error('no model'));
+          return exportTfjsPackage(e, m, classMeta.map((c) => c.name));
+        }} />
 
       <div role="status" aria-live="polite" className="fixed z-20 bottom-4 inset-x-4 sm:inset-x-auto sm:right-6 sm:bottom-6 flex justify-center pointer-events-none">
         {toast && (

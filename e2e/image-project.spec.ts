@@ -1,27 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { pngs } from './helpers';
 
 // Seam (6): upload → train → preview by file, fully offline with the bundled MobileNet.
-
-/** Noisy solid-colour PNGs made in the page (no fixture files to keep in sync). */
-async function pngs(page: Page, rgb: [number, number, number], count: number, prefix: string) {
-  const data = await page.evaluate(async ({ rgb, count }) => {
-    const out: string[] = [];
-    for (let i = 0; i < count; i++) {
-      const c = document.createElement('canvas');
-      c.width = 320; c.height = 240; // non-square on purpose: exercises the centre crop
-      const ctx = c.getContext('2d')!;
-      const img = ctx.createImageData(c.width, c.height);
-      for (let p = 0; p < img.data.length; p += 4) {
-        const n = (Math.random() - 0.5) * 60;
-        img.data[p] = rgb[0] + n; img.data[p + 1] = rgb[1] + n; img.data[p + 2] = rgb[2] + n; img.data[p + 3] = 255;
-      }
-      ctx.putImageData(img, 0, 0);
-      out.push(c.toDataURL('image/png').split(',')[1]);
-    }
-    return out;
-  }, { rgb, count });
-  return data.map((b64, i) => ({ name: `${prefix}-${i}.png`, mimeType: 'image/png', buffer: Buffer.from(b64, 'base64') }));
-}
 
 test('an Image project trains on uploaded images and previews a file offline', async ({ page }) => {
   test.setTimeout(180_000);

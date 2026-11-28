@@ -10,11 +10,12 @@ type Source = 'webcam' | 'file';
 const PREDICT_INTERVAL_MS = 1000 / 15;
 
 /** Preview (UI-SPEC §4.6). `classify` returns confidences in `classes` order; null classes = no model yet. */
-export function PreviewPanel({ classes, classify, cameraBusy }: {
+export function PreviewPanel({ classes, classify, cameraBusy, onExport }: {
   classes: ClassMeta[] | null;
   classify: (frame: HTMLCanvasElement) => Promise<number[]>;
   /** A class card is capturing: one camera opener at a time (exclusive on Android). */
   cameraBusy: boolean;
+  onExport: () => void;
 }) {
   const { t } = useI18n();
   const [source, setSource] = useState<Source>('webcam');
@@ -41,6 +42,10 @@ export function PreviewPanel({ classes, classify, cameraBusy }: {
               ? <p className="mt-4 text-fog leading-[1.45]">{t.preview.cameraInCapture}</p>
               : <WebcamPreview classes={classes} classify={classify} on={cameraOn} onToggle={() => setCameraOn((v) => !v)} />
             : <FilePreview classes={classes} classify={classify} />}
+          <button type="button" onClick={onExport}
+            className="mt-5 w-full min-h-11 px-5 rounded-pill bg-bone text-ink press">
+            {t.export.open}
+          </button>
         </>
       )}
     </section>
