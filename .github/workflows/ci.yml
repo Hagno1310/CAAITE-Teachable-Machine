@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # every master commit gets a full build
+
+jobs:
+  test:
+    name: Typecheck, unit, e2e
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - name: Upload design-gate screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: screenshots, path: test-results/screens, if-no-files-found: ignore }
+
+  exe:
+    name: Windows EXE (portable)
+    runs-on: windows-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false' # unsigned until v1 release work (SRS R-06)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with: { name: windows-exe, path: release/*.exe, if-no-files-found: error }
+
+  apk:
+    name: Android APK (debug)
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 } # Capacitor 7 needs JDK 21 (spike #1)
+      - run: npm ci
+      - run: npm run build
+      - run: npm run android:init
+      - run: npx cap sync android
+      - run: ./gradlew assembleDebug
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with: { name: android-apk, path: android/app/build/outputs/apk/debug/*.apk, if-no-files-found: error }

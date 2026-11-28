@@ -1,0 +1,6 @@
+{
+  "appId": "vn.caaite.teachablemachine",
+  "appName": "CAAITE Teachable Machine",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#0b0c0e" }
+}

@@ -1,0 +1,70 @@
+// Vietnamese is the source of truth; English must mirror its shape (checked by types + dictionaries.test.ts).
+const vi = {
+  app: { name: 'CAAITE Teachable Machine' },
+  start: {
+    title: 'Dạy máy tính nhận biết thế giới của bạn',
+    subtitle: 'Thu mẫu, huấn luyện và chạy thử ngay trên máy, không cần mạng.',
+    chooseType: 'Chọn loại dự án',
+    image: { title: 'Dự án hình ảnh', description: 'Nhận biết đồ vật, khuôn mặt, cử chỉ qua ảnh hoặc webcam.' },
+    pose: { title: 'Dự án tư thế', description: 'Nhận biết tư thế cơ thể qua webcam.' },
+    audio: { title: 'Dự án âm thanh', description: 'Nhận biết âm thanh ngắn một giây qua micro.' },
+  },
+  workspace: {
+    back: 'Về màn hình bắt đầu',
+    comingSoon: 'Không gian làm việc đang được xây dựng.',
+  },
+  settings: {
+    open: 'Cài đặt',
+    title: 'Cài đặt',
+    close: 'Đóng',
+    language: 'Ngôn ngữ',
+    about: 'Giới thiệu',
+    version: 'Phiên bản',
+    license: 'Giấy phép Apache-2.0',
+    credits: 'Dựa trên ý tưởng Google Teachable Machine. Không phải sản phẩm của Google. Sử dụng TensorFlow.js và các mô hình nền MobileNet, PoseNet, Speech Commands.',
+  },
+  error: {
+    title: 'Đã xảy ra lỗi',
+    body: 'Ứng dụng gặp lỗi không mong muốn. Dữ liệu tự lưu của bạn vẫn còn nguyên. Hãy tải lại để tiếp tục.',
+    reload: 'Tải lại',
+    details: 'Chi tiết kỹ thuật',
+  },
+};
+
+type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[K]> };
+export type Dictionary = Shape<typeof vi>;
+
+const en: Dictionary = {
+  app: { name: 'CAAITE Teachable Machine' },
+  start: {
+    title: 'Teach your computer to recognise your world',
+    subtitle: 'Collect samples, train and preview right on this device, no internet needed.',
+    chooseType: 'Choose a project type',
+    image: { title: 'Image project', description: 'Recognise objects, faces and gestures from images or webcam.' },
+    pose: { title: 'Pose project', description: 'Recognise body poses from the webcam.' },
+    audio: { title: 'Audio project', description: 'Recognise one-second sounds from the microphone.' },
+  },
+  workspace: {
+    back: 'Back to start',
+    comingSoon: 'The workspace is under construction.',
+  },
+  settings: {
+    open: 'Settings',
+    title: 'Settings',
+    close: 'Close',
+    language: 'Language',
+    about: 'About',
+    version: 'Version',
+    license: 'Apache-2.0 License',
+    credits: 'Based on the idea of Google Teachable Machine. Not a Google product. Uses TensorFlow.js and the MobileNet, PoseNet and Speech Commands base models.',
+  },
+  error: {
+    title: 'Something went wrong',
+    body: 'The app hit an unexpected error. Your autosaved work is safe. Reload to continue.',
+    reload: 'Reload',
+    details: 'Technical details',
+  },
+};
+
+export const dictionaries = { vi: vi as Dictionary, en };
+export type Lang = keyof typeof dictionaries;

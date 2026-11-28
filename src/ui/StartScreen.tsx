@@ -1,0 +1,62 @@
+import type { ComponentType, SVGProps } from 'react';
+import { enabledProjectTypes, type ProjectType } from '../core/projectTypes';
+import { useI18n } from './i18n/I18nProvider';
+import { ArrowIcon, AudioIcon, ImageIcon, PoseIcon, SettingsIcon } from './icons';
+
+const ICONS: Record<ProjectType, ComponentType<SVGProps<SVGSVGElement>>> = { image: ImageIcon, pose: PoseIcon, audio: AudioIcon };
+
+export function StartScreen({ onCreate, onOpenSettings }: { onCreate: (t: ProjectType) => void; onOpenSettings: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="min-h-full flex flex-col">
+      <TopBar title={t.app.name} action={<IconButton label={t.settings.open} onClick={onOpenSettings}><SettingsIcon /></IconButton>} />
+      <main className="w-full max-w-[1080px] mx-auto px-4 sm:px-8 pt-12 sm:pt-24 pb-16 flex-1">
+        <h1 className="text-[32px] leading-[1.1] tracking-[-0.64px] sm:text-display font-normal max-w-[16ch] text-balance motion-safe:animate-rise">{t.start.title}</h1>
+        <p className="mt-4 text-base sm:text-subheading text-fog max-w-[52ch] text-pretty motion-safe:animate-rise">{t.start.subtitle}</p>
+        <h2 className="mt-12 sm:mt-16 mb-4 text-sm text-fog font-normal">{t.start.chooseType}</h2>
+        <ul className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {enabledProjectTypes().map((type, i) => {
+            const Icon = ICONS[type];
+            const copy = t.start[type];
+            return (
+              <li key={type} className="motion-safe:animate-rise" style={{ animationDelay: `${120 + i * 40}ms` }}>
+                <button
+                  type="button"
+                  onClick={() => onCreate(type)}
+                  className="group relative w-full h-full text-left bg-graphite rounded-md hairline shadow-card p-5 sm:p-6 min-h-[44px] press
+                    transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)] motion-safe:[@media(hover:hover)]:hover:-translate-y-0.5
+                    after:pointer-events-none after:absolute after:inset-0 after:rounded-md after:shadow-ring after:opacity-0
+                    after:transition-opacity after:duration-[var(--dur-fast)] hover:after:opacity-100 focus-visible:after:opacity-100"
+                >
+                  <span className="grid place-items-center size-10 rounded-sm bg-charcoal text-signal-blue"><Icon /></span>
+                  <span className="mt-6 block text-subheading">{copy.title}</span>
+                  <span className="mt-2 block text-fog leading-[1.45]">{copy.description}</span>
+                  <ArrowIcon className="absolute top-5 right-5 sm:top-6 sm:right-6 size-5 text-fog transition-transform duration-[var(--dur-fast)] motion-safe:group-hover:translate-x-0.5 group-hover:text-snow" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </main>
+    </div>
+  );
+}
+
+export function TopBar({ title, leading, action }: { title: string; leading?: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <header className="sticky top-0 z-10 h-12 flex items-center gap-2 px-2 sm:px-4 bg-void/80 lg:backdrop-blur-md border-b border-[length:var(--hairline)] border-[var(--line)]">
+      {leading}
+      <span className="px-2 text-chalk truncate">{title}</span>
+      <span className="ml-auto">{action}</span>
+    </header>
+  );
+}
+
+export function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-label={label} title={label} onClick={onClick}
+      className="grid place-items-center size-11 rounded-pill text-fog hover:text-snow hover:bg-white/5 press">
+      {children}
+    </button>
+  );
+}
