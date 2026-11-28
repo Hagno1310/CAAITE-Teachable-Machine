@@ -47,7 +47,7 @@ Môi trường chạy: Capacitor 7 + tfjs 4.22.0, backend **webgl** (có WebGL2)
 ```bash
 cd spikes/android-webview
 npm i --legacy-peer-deps
-npx vite build && npx cap sync android
+npx vite build && npm run android:init   # sinh android/ (không commit) + thêm quyền camera/micro
 cd android && JAVA_HOME=<JDK 21> ./gradlew assembleDebug
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 ```
