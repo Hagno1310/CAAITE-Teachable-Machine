@@ -69,7 +69,8 @@ export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onTog
         ) : (
           <button type="button" disabled={disabled} onClick={actions.onViewAll} aria-label={`${t.classCard.viewAll}: ${fmt(t.classCard.samples, { n: cls.samples.length })}`}
             className="mt-3 block w-full rounded-xs">
-            <span className="h-12 flex gap-1 overflow-hidden [mask-image:linear-gradient(to_right,#000_85%,transparent)]">
+            {/* contain: the row of thumbnails must clip, never size the card (it widened the page on phones). */}
+            <span className="h-12 flex gap-1 overflow-hidden [contain:inline-size] [mask-image:linear-gradient(to_right,#000_85%,transparent)]">
               {recent.map((s) => (
                 <img key={s.id} src={s.thumb} alt="" width={48} height={48}
                   className="shrink-0 size-12 rounded-xs object-cover bg-charcoal motion-safe:animate-[pop_var(--dur-base)_var(--ease-out)_both]" />

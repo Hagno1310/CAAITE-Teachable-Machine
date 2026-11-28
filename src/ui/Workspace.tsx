@@ -232,7 +232,7 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
         grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(300px,440px)_minmax(220px,280px)_minmax(300px,420px)]">
         <FlowConnectors container={mainRef} classes={project.classes} training={training}
           trained={!training && status === 'current'} />
-        <div className="relative grid gap-3 sm:gap-4 lg:py-6 lg:min-h-[calc(100dvh-48px)] lg:content-center">
+        <div className="relative grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4 lg:py-6 lg:min-h-[calc(100dvh-48px)] lg:content-center">
           {project.classes.map((c) => (
             <ClassCard key={c.id} cls={c} disabled={base !== 'ready' || training} progress={imports[c.id]} onFiles={(f) => addFiles(c.id, f)}
               captureOpen={captureFor === c.id}

@@ -88,8 +88,9 @@ test('remove all samples asks first with focus on Cancel; view all and delete on
   await expect(card1.getByText('0 mẫu')).toBeVisible();
 
   // Design gate: cards with menu open, the drawer and the confirm dialog at each width.
-  await card1.locator('input[type=file]').setInputFiles(await pngs(page, [40, 160, 60], 3, 'g2'));
-  await expect(card1.getByText('3 mẫu')).toBeVisible({ timeout: 60_000 });
+  // Enough samples that the strip's natural width exceeds a phone screen (it must clip, not widen the page).
+  await card1.locator('input[type=file]').setInputFiles(await pngs(page, [40, 160, 60], 16, 'g2'));
+  await expect(card1.getByText('16 mẫu')).toBeVisible({ timeout: 90_000 });
   for (const width of [1440, 1024, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await expectNoHScroll(page, `no horizontal scroll @${width}`);
