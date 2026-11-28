@@ -25,8 +25,10 @@ function createWindow() {
 
 app.whenReady().then(() => {
   const ses = session.defaultSession;
-  ses.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
-  ses.setPermissionCheckHandler((_wc, permission) => permission === 'media');
+  // Camera/microphone, and the File System Access pickers used to save/open .tmc projects (#8).
+  const allowed = new Set(['media', 'fileSystem']);
+  ses.setPermissionRequestHandler((_wc, permission, cb) => cb(allowed.has(permission)));
+  ses.setPermissionCheckHandler((_wc, permission) => allowed.has(permission));
   // Offline by construction: anything that is not a local file/blob/data URL is cancelled.
   ses.webRequest.onBeforeRequest((details, cb) => cb({ cancel: !/^(file|blob|data|devtools):/.test(details.url) }));
   createWindow();

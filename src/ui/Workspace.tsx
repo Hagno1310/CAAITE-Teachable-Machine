@@ -4,7 +4,11 @@ import { DEFAULT_SETTINGS, predict, trainClassifier, type TrainedModel, type Tra
 import { exportTfjsPackage } from '../core/export';
 import { loadImageEmbedder, type Embedder } from '../core/embedder';
 import * as ops from '../core/classes';
+import { safeFileName } from '../core/fileName';
 import { createProject, newId, type Project } from '../core/project';
+import { FILE_EXT, writeProjectFile } from '../core/projectFile';
+import { enabledProjectTypes } from '../core/projectTypes';
+import { saveFile, type SaveTarget } from '../platform/files';
 import type { ProjectType } from '../core/projectTypes';
 import { effectiveBatchSize, trainingSampleCount } from '../core/settings';
 import { modelStatus, trainingErrorKind, trainingReadiness } from '../core/training';
@@ -15,9 +19,11 @@ import { FlowConnectors } from './FlowConnectors';
 import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
 import { BackIcon, PlusIcon } from './icons';
-import { ConfirmDialog, SamplesDrawer } from './Modal';
+import { ConfirmDialog, SamplesDrawer, UnsavedDialog } from './Modal';
 import { imageFileToCanvas, thumbnail } from './imageInput';
 import { PreviewPanel, type ClassMeta } from './PreviewPanel';
+import { ProjectMenu } from './ProjectMenu';
+import { fromProjectFile, pickProject, toProjectFile, type OpenedProject } from './projectIO';
 import { IconButton, TopBar } from './StartScreen';
 import { MAX_TOASTS, Toasts, type ToastState } from './Toast';
 import { TrainPanel, type TrainState } from './TrainPanel';
@@ -28,13 +34,26 @@ const MOBILENET_URL = `${import.meta.env.BASE_URL}models/mobilenet_v2_035_224/mo
 const apply = (p: Project, op: (p: Project) => Project) => op(p);
 
 /** S1 workspace (UI-SPEC §4). */
-export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => void }) {
+export function Workspace({ type, opened, onExit, onOpen }: {
+  type: ProjectType;
+  /** A .tmc file to open into this workspace (its samples' features are recomputed first). */
+  opened?: OpenedProject;
+  onExit: () => void;
+  onOpen: (o: OpenedProject) => void;
+}) {
   const { t } = useI18n();
   const className = useCallback((n: number) => fmt(t.workspace.className, { n }), [t]);
-  const [project, update] = useReducer(apply, undefined, () => createProject(type, className));
+  const [project, update] = useReducer(apply, undefined, () => (opened ? { type, classes: [] } : createProject(type, className)));
+  const [name, setName] = useState(opened?.name ?? t.project.untitled);
+  const target = useRef<SaveTarget | undefined>(opened?.target);
+  const [opening, setOpening] = useState<{ done: number; total: number } | null>(opened ? { done: 0, total: 0 } : null);
+  // A pending "leave": after Save, an action that needs a fresh click (a file picker) is not run automatically —
+  // the save dialog consumed the user activation, so its picker would silently not open.
+  const [pendingLeave, setPendingLeave] = useState<{ run: () => void; needsClick: boolean } | null>(null);
+  const saving = useRef(false);
   const [base, setBase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [backend, setBackend] = useState<Backend | null>(null);
-  const [settings, setSettings] = useState<TrainingSettings>(DEFAULT_SETTINGS[type]);
+  const [settings, setSettings] = useState<TrainingSettings>(opened?.file.settings ?? DEFAULT_SETTINGS[type]);
   const stopper = useRef<AbortController | null>(null);
   const embedder = useRef<Embedder | null>(null);
   const [imports, setImports] = useState<Record<string, ImportProgress>>({});
@@ -85,6 +104,38 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
     return () => { alive.current = false; loadGen.current++; stopper.current?.abort(); embedder.current?.dispose(); embedder.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mount only
 
+  // Opening a .tmc (FR-PRJ-004): recompute every feature with the base model, then show the project as saved.
+  useEffect(() => {
+    if (opened && opening && base === 'error') setOpening(null); // show the base-model error, not an endless overlay
+    if (!opened || base !== 'ready' || !opening || opening.total > 0 || opening.done > 0) return;
+    let cancelled = false;
+    fromProjectFile(opened.file, embedCanvas, (done, total) => !cancelled && setOpening({ done, total: Math.max(total, 1) }), () => cancelled || !alive.current)
+      .then((r) => {
+        if (!r || cancelled) { r?.model?.dispose(); return; }
+        update(() => r.project);
+        setModel(r.model);
+        // A model saved as current matches the opened data; a stale one stays stale.
+        trainedProject.current = r.model ? (opened.file.model?.stale ? { type, classes: [] } : r.project) : null;
+        saved.current = { project: r.project, settings: opened.file.settings, model: r.model };
+        setOpening(null);
+      }, () => {
+        if (cancelled) return;
+        // FR-PRJ-006: a file that fails while loading must not stay attached: Ctrl+S would overwrite it with nothing.
+        const fresh = createProject(type, className);
+        update(() => fresh);
+        target.current = undefined;
+        setName(t.project.untitled);
+        saved.current = { project: fresh, settings: DEFAULT_SETTINGS[type], model: null };
+        setSettings(DEFAULT_SETTINGS[type]);
+        setOpening(null);
+        pushToast({ message: t.project.corrupt });
+      });
+    return () => {
+      cancelled = true;
+      setOpening((o) => (o ? { done: 0, total: 0 } : o)); // restart cleanly when the base model is ready again
+    };
+  }, [base]); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the base model is ready
+
   // NFR-MOT-005: no blur or decorative motion while the GPU is busy training.
   useEffect(() => {
     document.documentElement.dataset.training = String(train.status === 'training');
@@ -98,6 +149,8 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
   const trainedProject = useRef<Project | null>(null);
   const latestProject = useRef(project);
   latestProject.current = project;
+  // What was last saved/opened; anything different is an unsaved change (FR-PRJ-005).
+  const saved = useRef<{ project: Project; settings: TrainingSettings; model: TrainedModel | null }>({ project, settings, model: null });
 
   const embedCanvas = useCallback(async (canvas: HTMLCanvasElement) => {
     const e = embedder.current;
@@ -208,6 +261,40 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
 
   const training = train.status === 'training';
   const status = model ? modelStatus(trainedProject.current, project) : 'none';
+  const dirty = !opening && (project !== saved.current.project || settings !== saved.current.settings || model !== saved.current.model);
+
+  /** FR-PRJ-003/008: returns true when saved; on failure the data stays in the app and the user is told why. */
+  async function save(as: boolean): Promise<boolean> {
+    if (saving.current) return false; // one save picker at a time
+    saving.current = true;
+    try {
+      const file = await toProjectFile(project, settings, model, status);
+      const bytes = writeProjectFile(file, __APP_VERSION__);
+      const where = await saveFile(bytes, safeFileName(name, FILE_EXT), FILE_EXT, t.project.fileType, as ? undefined : target.current);
+      if (!where) return false; // cancelled the picker
+      // With a real file handle the file name is the project name; a plain download keeps the user's name.
+      const newName = where.handle ? where.name.replace(/\.tmc$/i, '') : name;
+      if (where.handle) target.current = where;
+      setName(newName);
+      saved.current = { project, settings, model };
+      pushToast({ message: fmt(t.project.saved, { name: newName }) });
+      return true;
+    } catch (e) {
+      pushToast({ message: fmt(t.project.saveFailed, { message: e instanceof Error ? e.message : String(e) }) });
+      return false;
+    } finally {
+      saving.current = false;
+    }
+  }
+
+  /** Runs `leave` now, or after asking to save when there are unsaved changes. */
+  const guard = (run: () => void, needsClick = false) => (dirty ? setPendingLeave({ run, needsClick }) : run());
+  async function openAnother() {
+    const r = await pickProject(t.project, enabledProjectTypes());
+    if (!r) return;
+    if ('error' in r) pushToast({ message: r.error }); // FR-PRJ-006: the current project stays as it is
+    else onOpen(r.opened);
+  }
   const importing = Object.values(imports).some((p) => p.done < p.total);
   const classMeta: ClassMeta[] | null = model && !training
     // Every model output keeps a label: a class deleted after training keeps its trained name (and the model goes stale).
@@ -219,7 +306,25 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
 
   return (
     <div className="relative min-h-full flex flex-col">
-      <TopBar title={t.start[type].title} leading={<IconButton label={t.workspace.back} onClick={onBack}><BackIcon /></IconButton>} />
+      <TopBar title={dirty ? `${name} •` : name}
+        leading={<IconButton label={t.workspace.back} onClick={() => guard(onExit)}><BackIcon /></IconButton>}
+        action={<ProjectMenu disabled={training || !!opening} actions={{
+          onNew: () => guard(onExit),
+          onOpen: () => guard(openAnother, true),
+          onSave: () => { void save(false); },
+          onSaveAs: () => { void save(true); },
+          onExport: classMeta ? () => setExportOpen(true) : null,
+        }} />} />
+      {opening && (
+        <div role="status" className="absolute inset-x-0 top-12 bottom-0 z-20 grid place-items-center bg-void/85">
+          <div className="w-[min(360px,calc(100vw-32px))] text-center">
+            <p className="text-chalk">{fmt(t.project.opening, { done: opening.done, total: opening.total || '…' })}</p>
+            <div className="mt-3 h-1 rounded-full bg-charcoal overflow-hidden" aria-hidden="true">
+              <div className="h-full bg-signal-blue origin-left transition-transform duration-[var(--dur-base)]" style={{ transform: `scaleX(${opening.total ? opening.done / opening.total : 0})` }} />
+            </div>
+          </div>
+        </div>
+      )}
       {base !== 'ready' && (
         // Overlaid under the top bar: in the flow it would push the viewport-height columns into a page scroll.
         <p role="status" className={`absolute top-12 inset-x-0 z-10 px-4 sm:px-6 py-2 bg-void/90 text-[13px] ${base === 'error' ? 'text-coral' : 'text-fog'}`}>
@@ -277,6 +382,16 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
           if (!e || !m || !classMeta) return Promise.reject(new Error('no model'));
           return exportTfjsPackage(e, m, classMeta.map((c) => c.name));
         }} />
+
+      <UnsavedDialog open={!!pendingLeave} name={name}
+        onSave={async () => {
+          const leave = pendingLeave;
+          setPendingLeave(null);
+          if (!leave || !(await save(false))) return;
+          if (leave.needsClick) pushToast({ message: t.project.savedReopen }); else leave.run();
+        }}
+        onDiscard={() => { const leave = pendingLeave; setPendingLeave(null); leave?.run(); }}
+        onCancel={() => setPendingLeave(null)} />
 
       <ConfirmDialog open={!!confirmClear}
         title={fmt(t.classCard.confirmClearTitle, { n: project.classes.find((c) => c.id === confirmClear)?.samples.length ?? 0, name: project.classes.find((c) => c.id === confirmClear)?.name ?? '' })}

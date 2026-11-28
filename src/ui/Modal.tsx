@@ -10,7 +10,11 @@ function useModal(open: boolean) {
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // React's autoFocus runs before the dialog opens (and so does nothing): focus the intended control now.
+      d.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    }
     if (!open && d.open) d.close();
   }, [open]);
   return ref;
@@ -28,7 +32,7 @@ export function ConfirmDialog({ open, title, body, confirmLabel, onConfirm, onCa
       <h2 id="confirm-title" className="text-subheading font-normal leading-[1.35]">{title}</h2>
       <p id="confirm-body" className="mt-2 text-chalk">{body}</p>
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        {open && <button type="button" autoFocus onClick={onCancel} className="min-h-11 px-5 rounded-pill bg-bone text-ink press">{t.classCard.cancel}</button>}
+        <button type="button" data-autofocus onClick={onCancel} className="min-h-11 px-5 rounded-pill bg-bone text-ink press">{t.classCard.cancel}</button>
         <button type="button" onClick={onConfirm} className="min-h-11 px-5 rounded-pill bg-white/5 hover:bg-white/10 text-coral press">{confirmLabel}</button>
       </div>
     </dialog>
@@ -63,6 +67,26 @@ export function SamplesDrawer({ open, title, samples, onDelete, onClose, childre
         ))}
       </ul>
       {children}
+    </dialog>
+  );
+}
+
+/** FR-PRJ-005: leaving a project with unsaved changes. Save is the default (focused) action. */
+export function UnsavedDialog({ open, name, onSave, onDiscard, onCancel }: {
+  open: boolean; name: string; onSave: () => void; onDiscard: () => void; onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const ref = useModal(open);
+  return (
+    <dialog ref={ref} onClose={onCancel} aria-labelledby="unsaved-title" aria-describedby="unsaved-body"
+      className="m-auto w-[min(440px,calc(100vw-32px))] bg-graphite text-snow rounded-lg hairline shadow-panel p-6 open:motion-safe:animate-rise">
+      <h2 id="unsaved-title" className="text-subheading font-normal leading-[1.35]">{fmt(t.project.unsavedTitle, { name })}</h2>
+      <p id="unsaved-body" className="mt-2 text-chalk">{t.project.unsavedBody}</p>
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={onDiscard} className="min-h-11 px-5 rounded-pill bg-white/5 hover:bg-white/10 text-coral press">{t.project.discard}</button>
+        <button type="button" onClick={onCancel} className="min-h-11 px-5 rounded-pill bg-white/5 hover:bg-white/10 text-snow press">{t.project.cancel}</button>
+        <button type="button" data-autofocus onClick={onSave} className="min-h-11 px-5 rounded-pill bg-bone text-ink press">{t.project.saveAndContinue}</button>
+      </div>
     </dialog>
   );
 }

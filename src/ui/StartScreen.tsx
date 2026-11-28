@@ -1,12 +1,20 @@
-import type { ComponentType, SVGProps } from 'react';
+import { useState, type ComponentType, type SVGProps } from 'react';
 import { enabledProjectTypes, type ProjectType } from '../core/projectTypes';
 import { useI18n } from './i18n/I18nProvider';
+import { pickProject, type OpenedProject } from './projectIO';
 import { ArrowIcon, AudioIcon, ImageIcon, PoseIcon, SettingsIcon } from './icons';
 
 const ICONS: Record<ProjectType, ComponentType<SVGProps<SVGSVGElement>>> = { image: ImageIcon, pose: PoseIcon, audio: AudioIcon };
 
-export function StartScreen({ onCreate, onOpenSettings }: { onCreate: (t: ProjectType) => void; onOpenSettings: () => void }) {
+export function StartScreen({ onCreate, onOpen, onOpenSettings }: { onCreate: (t: ProjectType) => void; onOpen: (o: OpenedProject) => void; onOpenSettings: () => void }) {
   const { t } = useI18n();
+  const [openError, setOpenError] = useState<string | null>(null);
+  async function open() {
+    setOpenError(null);
+    const r = await pickProject(t.project, enabledProjectTypes());
+    if (!r) return;
+    if ('error' in r) setOpenError(r.error); else onOpen(r.opened);
+  }
   return (
     <div className="min-h-full flex flex-col">
       <TopBar title={t.app.name} action={<IconButton label={t.settings.open} onClick={onOpenSettings}><SettingsIcon /></IconButton>} />
@@ -37,6 +45,10 @@ export function StartScreen({ onCreate, onOpenSettings }: { onCreate: (t: Projec
             );
           })}
         </ul>
+        <div className="mt-6 motion-safe:animate-rise" style={{ animationDelay: '240ms' }}>
+          <button type="button" onClick={open} className="min-h-11 px-5 rounded-pill bg-white/5 hover:bg-white/10 text-snow press">{t.project.openFromStart}</button>
+          {openError && <p role="alert" className="mt-3 text-coral">{openError}</p>}
+        </div>
       </main>
     </div>
   );

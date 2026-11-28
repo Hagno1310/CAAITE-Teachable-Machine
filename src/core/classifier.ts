@@ -94,3 +94,22 @@ export async function predict(model: TrainedModel, embedding: Float32Array): Pro
   const out = tf.tidy(() => model.head.predict(tf.tensor2d(embedding, [1, embedding.length])) as tf.Tensor);
   try { return Array.from(await out.data()); } finally { out.dispose(); }
 }
+
+/** Serialisable head weights + topology (stored in .tmc, ADR-0004). */
+export type HeadArtifacts = { modelTopology: object; weightSpecs: tf.io.WeightsManifestEntry[]; weightData: ArrayBuffer };
+
+export async function serializeHead(model: TrainedModel): Promise<HeadArtifacts> {
+  let out: HeadArtifacts | undefined;
+  await model.head.save(tf.io.withSaveHandler(async (a) => {
+    const data = a.weightData;
+    const weightData = data instanceof ArrayBuffer ? data : await new Blob(data as ArrayBuffer[]).arrayBuffer();
+    out = { modelTopology: a.modelTopology as object, weightSpecs: a.weightSpecs ?? [], weightData };
+    return { modelArtifactsInfo: { dateSaved: new Date(), modelTopologyType: 'JSON' } };
+  }));
+  return out!;
+}
+
+export async function loadHead(artifacts: HeadArtifacts, classIds: string[]): Promise<TrainedModel> {
+  const head = await tf.loadLayersModel(tf.io.fromMemory(artifacts));
+  return { classIds, head, dispose: () => head.dispose() };
+}
