@@ -6,7 +6,7 @@ import { CameraIcon } from './icons';
 import { classColor, IMAGE_ACCEPT } from './imageInput';
 import { WebcamCapture } from './WebcamCapture';
 
-const STRIP = 12;
+const STRIP = 16; // enough to fill the widest card in one row
 
 export type ImportProgress = { done: number; total: number; skipped: number };
 
@@ -24,8 +24,7 @@ export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onTog
   const input = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const busy = !!progress && progress.done < progress.total;
-  const recent = cls.samples.slice(-STRIP).reverse();
-  const hidden = cls.samples.length - recent.length;
+  const recent = cls.samples.slice(-STRIP).reverse(); // newest first; the header carries the total count
 
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
@@ -47,16 +46,19 @@ export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onTog
         <span className="ml-auto text-fog tabular-nums">{fmt(t.classCard.samples, { n: cls.samples.length })}</span>
       </header>
 
-      {cls.samples.length === 0 && !busy ? (
-        <p className="mt-2 text-fog leading-[1.45]">{t.classCard.empty}</p>
+      {/* Fixed-height, single-row strip: new samples never push the camera frame below it down while recording. */}
+      {cls.samples.length === 0 ? (
+        <p className="mt-3 h-12 flex items-center px-3 rounded-xs border border-dashed border-[var(--line)] text-[13px] leading-[1.4] text-fog line-clamp-2">
+          {t.classCard.empty}
+        </p>
       ) : (
-        <ul className="mt-3 flex flex-wrap gap-1" aria-label={fmt(t.classCard.samples, { n: cls.samples.length })}>
+        <ul className="mt-3 h-12 flex gap-1 overflow-hidden [mask-image:linear-gradient(to_right,#000_85%,transparent)]"
+          aria-label={fmt(t.classCard.samples, { n: cls.samples.length })}>
           {recent.map((s) => (
-            <li key={s.id} className="motion-safe:animate-[pop_var(--dur-base)_var(--ease-out)_both]">
+            <li key={s.id} className="shrink-0 motion-safe:animate-[pop_var(--dur-base)_var(--ease-out)_both]">
               <img src={s.thumb} alt="" width={48} height={48} className="size-12 rounded-xs object-cover bg-charcoal" />
             </li>
           ))}
-          {hidden > 0 && <li className="size-12 grid place-items-center rounded-xs bg-charcoal text-fog tabular-nums">{fmt(t.classCard.more, { n: hidden })}</li>}
         </ul>
       )}
 

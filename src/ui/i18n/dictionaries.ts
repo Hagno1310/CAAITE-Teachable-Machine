@@ -23,7 +23,6 @@ const vi = {
     samples: '{n} mẫu',
     processing: 'Đang xử lý {done}/{total}…',
     skipped: 'Đã bỏ qua {n} tệp không đọc được dưới dạng ảnh PNG, JPG hoặc BMP.',
-    more: '+{n}',
   },
   webcam: {
     open: 'Webcam',
@@ -119,7 +118,6 @@ const en: Dictionary = {
     samples: 'Samples: {n}',
     processing: 'Processing {done}/{total}…',
     skipped: 'Files skipped (not a readable PNG, JPG or BMP): {n}',
-    more: '+{n}',
   },
   webcam: {
     open: 'Webcam',

@@ -26,7 +26,11 @@ test('records samples by holding the button (mouse and keyboard), trains, and pr
   const card2 = page.getByRole('region', { name: 'Lớp 2' });
 
   await card1.getByRole('button', { name: 'Webcam' }).click();
+  const video = card1.locator('video');
+  await expect(card1.getByRole('button', { name: 'Giữ để ghi' })).toBeVisible({ timeout: 15_000 });
+  const topBefore = (await video.boundingBox())!.y;
   await holdUntilSamples(page, card1, 'mouse');
+  expect((await video.boundingBox())!.y, 'new samples must not push the camera frame down').toBe(topBefore);
   const afterRelease = await sampleCount(card1);
   await page.waitForTimeout(2000);
   expect(await sampleCount(card1), 'no samples after release').toBeLessThanOrEqual(afterRelease + 1); // one frame may still be embedding

@@ -1,0 +1,10 @@
+import { chromium } from '@playwright/test';
+const browser = await chromium.connectOverCDP('http://127.0.0.1:9334');
+const page = browser.contexts()[0].pages()[0];
+const btn = page.locator('button[aria-pressed]').filter({ hasText: /Đang ghi|Giữ để ghi/ });
+await btn.dispatchEvent('pointerup', { button: 0, pointerId: 1, isPrimary: true });
+await page.waitForTimeout(500);
+await btn.scrollIntoViewIfNeeded();
+const r = await btn.evaluate((b) => { const x = b.getBoundingClientRect(); return { x: x.x + x.width / 2, y: x.y + x.height / 2, label: b.textContent, dpr: devicePixelRatio }; });
+console.log(JSON.stringify(r));
+await browser.close();
