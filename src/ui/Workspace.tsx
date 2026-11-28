@@ -177,7 +177,7 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
       {/* ≥1024px: a data-flow diagram (UI-SPEC §4.1, #18): classes → Training → Preview, the right two columns
           sticky and vertically centred, joined by FlowConnectors. Narrower screens stack (stepper: #12). */}
       <main ref={mainRef} className="relative flex-1 w-full p-3 sm:p-6 lg:px-10 lg:py-0 grid gap-3 sm:gap-4 lg:gap-x-12 xl:gap-x-20 2xl:gap-x-28 lg:justify-center items-start
-        lg:grid-cols-[minmax(300px,440px)_minmax(220px,280px)_minmax(300px,420px)]">
+        grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(300px,440px)_minmax(220px,280px)_minmax(300px,420px)]">
         <FlowConnectors container={mainRef} classes={project.classes} training={training}
           trained={!!model && !training && trainedProject.current === project} />
         <div className="relative grid gap-3 sm:gap-4 lg:py-6 lg:min-h-[calc(100dvh-48px)] lg:content-center">
