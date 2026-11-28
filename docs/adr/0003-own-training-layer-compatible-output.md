@@ -1,0 +1,7 @@
+# Tự viết lớp huấn luyện trên tfjs 4.x nhưng giữ đầu ra tương thích với `@teachablemachine/*`
+
+Thư viện `@teachablemachine/image|pose|audio` ghim tfjs 1.3.1 (năm 2019) và ít được bảo trì. Nhóm tự viết một lớp huấn luyện mỏng trên tfjs 4.x, dùng đúng mô hình nền (MobileNet v2 α0.35 cắt ở `out_relu`, PoseNet MobileNetV1 0.75/257/16, Speech Commands BROWSER_FFT), đúng cấu trúc phần head và đúng định dạng `metadata.json` như bản gốc. Thư viện chính thức được dùng làm **chuẩn kiểm tra** trên CI: gói mô hình xuất ra phải load được bằng thư viện đó và cho cùng kết quả (SRS FR-EXP-002).
+
+**Hệ quả:**
+- Không "nâng cấp" mô hình nền (ví dụ MoveNet thay cho PoseNet) nếu thay đổi đó phá vỡ tương thích. Mọi thay đổi về mô hình nền phải có ADR mới.
+- Embedding được tính ngay khi thêm mẫu. Khi huấn luyện chỉ train phần head trên luồng chính, nhường frame bằng `tf.nextFrame`. Không dùng Web Worker ở v1.
