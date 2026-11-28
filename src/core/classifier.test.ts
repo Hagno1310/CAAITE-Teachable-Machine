@@ -51,7 +51,11 @@ describe('trainClassifier + predict (FR-TRN-002/005, FR-PRV-002)', () => {
     expect(tf.memory().numTensors).toBe(before);
   });
   it('reports per-epoch history and an evaluation on the held-out 15% (FR-TRN-012/003)', async () => {
-    const p: Project = { type: 'image', classes: [cls('A', 1, 20), cls('B', -1, 20), cls('C', 3, 5)] };
+    // C points in its own direction (alternating signs): on the same axis as A it could absorb A's test samples,
+    // since the head's initial weights are not seeded.
+    const c = cls('C', 0, 5);
+    c.samples.forEach((s) => s.embedding.forEach((_, k, e) => { e[k] = (k % 2 ? 2 : -2) + (rng() - 0.5) * 0.6; }));
+    const p: Project = { type: 'image', classes: [cls('A', 1, 20), cls('B', -1, 20), c] };
     const model = await trainClassifier(p, { ...DEFAULT_SETTINGS.image, epochs: 25 }, { random: seededRandom(5) });
     const r = model.report!;
     expect(r.history).toHaveLength(25);

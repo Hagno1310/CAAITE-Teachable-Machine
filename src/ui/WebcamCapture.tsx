@@ -9,10 +9,14 @@ import { grabFrame } from './imageInput';
 import { useCamera } from './useCamera';
 
 /** Capture frame inside a class card (UI-SPEC §4.4). Each captured frame is handed to `onCapture`, awaited before the next. */
-export function WebcamCapture({ disabled, onCapture, onLost }: {
+export function WebcamCapture({ disabled, onCapture, onLost, onRotated, wide = false }: {
   disabled: boolean;
+  /** Inside the phone bottom sheet: use the full width. */
+  wide?: boolean;
   onCapture: (frame: HTMLCanvasElement) => Promise<void>;
   onLost: () => void;
+  /** Recording was stopped by a rotation (FR-SMP-009). */
+  onRotated: () => void;
 }) {
   const { t } = useI18n();
   const [settings, setSettings] = useState<RecordSettings>(() => defaultRecordSettings(isAndroid()));
@@ -25,6 +29,8 @@ export function WebcamCapture({ disabled, onCapture, onLost }: {
   cfg.current = settings;
   const capture = useRef(onCapture); // latest callback without restarting the loop
   capture.current = onCapture;
+  const rotated = useRef(onRotated);
+  rotated.current = onRotated;
   const flipRef = useRef(flip); // flipping mid-recording must not restart (and so stop) the loop
   flipRef.current = flip;
 
@@ -50,6 +56,17 @@ export function WebcamCapture({ disabled, onCapture, onLost }: {
     return () => { cancelAnimationFrame(raf); recorder.current = IDLE; };
   }, [live, cam.videoRef]);
 
+  // FR-DEV-004: rotating stops recording (the samples taken so far stay).
+  useEffect(() => {
+    const stop = () => {
+      if (recorder.current.phase === 'idle') return;
+      recorder.current = IDLE;
+      rotated.current();
+    };
+    screen.orientation?.addEventListener('change', stop);
+    return () => screen.orientation?.removeEventListener('change', stop);
+  }, []);
+
   // Training starts (or the card gets disabled): stop recording immediately.
   useEffect(() => { if (disabled) recorder.current = IDLE; }, [disabled]);
 
@@ -67,7 +84,7 @@ export function WebcamCapture({ disabled, onCapture, onLost }: {
     : settings.holdToRecord ? t.webcam.hold : fmt(t.webcam.recordFor, { n: settings.durationSec });
 
   return (
-    <div className="mt-4 max-w-[360px] motion-safe:animate-rise">
+    <div className={`mt-4 ${wide ? '' : 'max-w-[360px]'} motion-safe:animate-rise`}>
       <CameraView cam={cam} flip={flip} recording={rec.phase === 'recording'} onFlip={() => setFlip((f) => !f)} />
 
       {live && (

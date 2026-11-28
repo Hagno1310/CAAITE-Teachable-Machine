@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClassDef, Project } from './project';
-import { trainingReadiness } from './training';
+import { slowTrainingWarning, trainingReadiness } from './training';
 
 const sample = () => ({ id: crypto.randomUUID(), thumb: '', embedding: new Float32Array(4) });
 const cls = (name: string, samples: number, enabled = true): ClassDef => ({
@@ -81,5 +81,18 @@ describe('trainingErrorKind (FR-TRN-008)', () => {
   it('treats a user stop separately and anything else as unknown', () => {
     expect(trainingErrorKind(new DOMException('Training stopped', 'AbortError'))).toBe('aborted');
     expect(trainingErrorKind(new Error('boom'))).toBe('unknown');
+  });
+});
+
+describe('slowTrainingWarning (FR-SMP-015, spike #1: 500 samples ≈ 70 s on a mid-range phone)', () => {
+  it('warns on Android above 500 samples, not at 500', () => {
+    expect(slowTrainingWarning(project(cls('A', 300), cls('B', 201)), true)).toBe(true);
+    expect(slowTrainingWarning(project(cls('A', 300), cls('B', 200)), true)).toBe(false);
+  });
+  it('counts every sample in the project, disabled classes included ("mỗi dự án")', () => {
+    expect(slowTrainingWarning(project(cls('A', 300), cls('B', 201, false)), true)).toBe(true);
+  });
+  it('never warns on desktop', () => {
+    expect(slowTrainingWarning(project(cls('A', 3000), cls('B', 3000)), false)).toBe(false);
   });
 });

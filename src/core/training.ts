@@ -54,3 +54,8 @@ export function trainingErrorKind(e: unknown): TrainingErrorKind {
   if (/out of memory|allocation failed|greater than WebGL maximum|(unable|failed) to create (WebGLTexture|texture|frame ?buffer)/i.test(msg) || /\bOOM\b/.test(msg)) return 'memory';
   return 'unknown';
 }
+
+/** FR-SMP-015: spike #1 measured ~70 s for 500 samples on a mid-range phone; above that, warn (never block). */
+export const SLOW_TRAINING_SAMPLES = 500;
+export const slowTrainingWarning = (project: Project, android: boolean) =>
+  android && project.classes.reduce((n, c) => n + c.samples.length, 0) > SLOW_TRAINING_SAMPLES;

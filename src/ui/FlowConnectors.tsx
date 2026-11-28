@@ -1,6 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react';
 import type { ClassDef } from '../core/project';
 import { classColor } from './imageInput';
+import { useMediaQuery, WIDE } from './useMediaQuery';
 
 type Pt = { x: number; y: number };
 type Geometry = { classes: { id: string; from: Pt }[]; train: { in: Pt; out: Pt }; preview: Pt };
@@ -24,14 +25,7 @@ export function FlowConnectors({ container, classes, training, trained }: {
   trained: boolean;
 }) {
   const [geo, setGeo] = useState<Geometry | null>(null);
-  const [wide, setWide] = useState(() => matchMedia('(min-width: 1024px)').matches);
-
-  useEffect(() => {
-    const mq = matchMedia('(min-width: 1024px)');
-    const on = () => setWide(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
+  const wide = useMediaQuery(WIDE);
 
   const shape = classes.map((c) => c.id).join();
   useEffect(() => {

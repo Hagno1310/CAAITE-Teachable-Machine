@@ -161,3 +161,21 @@ export function RecoveryDialog({ open, name, savedAt, classes, samples, broken, 
     </dialog>
   );
 }
+
+/** Phone capture frame (UI-SPEC §4.7): a modal bottom sheet, 90% of the screen, clear of the gesture bar. */
+export function CaptureSheet({ title, count, closeLabel, onClose, children }: { title: string; count: string; closeLabel: string; onClose: () => void; children: ReactNode }) {
+  const ref = useModal(true);
+  return (
+    <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}
+      className="fixed inset-x-0 top-auto bottom-0 m-0 w-full max-w-none h-[90dvh] max-h-none overflow-y-auto overscroll-contain bg-graphite text-snow rounded-t-lg hairline shadow-panel
+        px-4 pt-2 pb-[calc(16px+env(safe-area-inset-bottom))] open:motion-safe:animate-[sheet-in_var(--dur-slow)_var(--ease-out)_both] open:motion-reduce:animate-[fade-in_var(--dur-base)_both]">
+      <div aria-hidden="true" className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/15" />
+      <header className="flex items-center gap-3 min-h-11">
+        <h2 className="text-base font-[450] truncate">{title}</h2>
+        <span className="shrink-0 text-fog tabular-nums">{count}</span>
+        <button type="button" onClick={onClose} className="ml-auto shrink-0 min-h-11 px-4 rounded-pill bg-white/5 hover:bg-white/10 text-snow press">{closeLabel}</button>
+      </header>
+      {children}
+    </dialog>
+  );
+}

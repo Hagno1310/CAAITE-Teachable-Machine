@@ -27,7 +27,7 @@ export function PreviewPanel({ classes, classify, cameraBusy, onExport }: {
       <div className="flex items-center gap-3 min-h-11">
         <h2 id="preview-title" className="text-base font-[450]">{t.preview.title}</h2>
         {hasModel && (
-          <button type="button" onClick={onExport} className="ml-auto min-h-11 px-4 rounded-pill bg-bone text-ink press">{t.export.open}</button>
+          <button type="button" onClick={onExport} className="ml-auto min-h-11 px-4 rounded-pill bg-bone text-ink press max-md:fixed max-md:z-10 max-md:inset-x-4 max-md:bottom-[calc(16px+env(safe-area-inset-bottom))] max-md:min-h-12 max-md:shadow-panel">{t.export.open}</button>
         )}
       </div>
       {!hasModel ? (

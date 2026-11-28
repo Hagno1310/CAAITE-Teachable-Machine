@@ -5,6 +5,8 @@ import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
 import { CameraIcon, MoreIcon } from './icons';
 import { classColor, SAMPLE_ACCEPT } from './imageInput';
+import { CaptureSheet } from './Modal';
+import { NARROW, useMediaQuery } from './useMediaQuery';
 import { WebcamCapture } from './WebcamCapture';
 
 const STRIP = 16; // enough to fill the widest card in one row
@@ -23,7 +25,7 @@ export type ClassActions = {
   onShowReport: () => void;
 };
 
-export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onToggleCapture, onCapture, onCameraLost, actions }: {
+export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onToggleCapture, onCapture, onCameraLost, onRotated, actions }: {
   cls: ClassDef;
   disabled: boolean;
   progress?: ImportProgress;
@@ -32,12 +34,14 @@ export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onTog
   onToggleCapture: () => void;
   onCapture: (frame: HTMLCanvasElement) => Promise<void>;
   onCameraLost: () => void;
+  onRotated: () => void;
   actions: ClassActions;
 }) {
   const { t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const busy = !!progress && progress.done < progress.total;
+  const narrow = useMediaQuery(NARROW);
   const recent = cls.samples.slice(-STRIP).reverse(); // newest first; the header carries the total count
 
   const onDrop = (e: DragEvent) => {
@@ -83,7 +87,12 @@ export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onTog
         )}
       </div>
 
-      {captureOpen && <WebcamCapture disabled={disabled} onCapture={onCapture} onLost={onCameraLost} />}
+      {captureOpen && (narrow
+        // Phones: the camera needs a big frame, so capture opens as a 90% bottom sheet (UI-SPEC §4.7).
+        ? <CaptureSheet title={cls.name} count={fmt(t.classCard.samples, { n: cls.samples.length })} closeLabel={t.webcam.close} onClose={onToggleCapture}>
+            <WebcamCapture wide disabled={disabled} onCapture={onCapture} onLost={onCameraLost} onRotated={onRotated} />
+          </CaptureSheet>
+        : <WebcamCapture disabled={disabled} onCapture={onCapture} onLost={onCameraLost} onRotated={onRotated} />)}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" disabled={disabled && !captureOpen} onClick={onToggleCapture} aria-expanded={captureOpen}

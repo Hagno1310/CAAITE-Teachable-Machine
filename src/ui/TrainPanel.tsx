@@ -14,7 +14,7 @@ export type TrainState =
   | { status: 'error'; kind: TrainingErrorKind; message: string };
 
 /** Training panel (UI-SPEC §4.5): start/stop, settings, progress, stale banner, recoverable errors. */
-export function TrainPanel({ readiness, state, canStart, onTrain, onStop, settings, defaults, onSettings, reducedBatch, modelStatus, canTryWasm, onTryWasm, onInsights, hasModel }: {
+export function TrainPanel({ readiness, state, canStart, onTrain, onStop, settings, defaults, onSettings, reducedBatch, modelStatus, canTryWasm, onTryWasm, onInsights, hasModel, slow }: {
   readiness: Readiness;
   state: TrainState;
   /** Base model loaded and no import/recording in flight. */
@@ -32,6 +32,8 @@ export function TrainPanel({ readiness, state, canStart, onTrain, onStop, settin
   /** Opens D1; null when there is no report to show (no model yet, or one loaded from a file). */
   onInsights: (() => void) | null;
   hasModel: boolean;
+  /** FR-SMP-015: many samples on Android; a warning, never a block. */
+  slow: boolean;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -65,6 +67,7 @@ export function TrainPanel({ readiness, state, canStart, onTrain, onStop, settin
 
       <div id="train-status" role="status" aria-live="polite" className="mt-3 min-h-5 text-[13px] leading-[1.45]">
         {reason && !training && <p className="text-fog">{reason}</p>}
+        {slow && !reason && !training && <p className="pl-3 border-l-2 border-signal-blue text-chalk">{t.train.slow}</p>}
         {training && (
           <>
             <div className="h-1 rounded-full bg-charcoal overflow-hidden" aria-hidden="true">

@@ -1,6 +1,7 @@
 // File access (IF-04). Chromium and Electron offer the File System Access API: a save keeps a handle so Ctrl+S
 // overwrites the same file. Elsewhere (and when the picker is unavailable) fall back to a download / file input.
-// Android uses the Share sheet instead (#12).
+// Android uses the Share sheet instead (FR-EXP-005).
+import { isNativeAndroid, shareFile } from './device';
 
 type FileHandle = { name: string; createWritable(): Promise<{ write(data: Blob): Promise<void>; close(): Promise<void> }>; getFile(): Promise<File> };
 type PickerWindow = Window & {
@@ -18,6 +19,7 @@ const types = (ext: string, description: string) => [{ description, accept: { 'a
  * Returns where it was saved, or null when the user cancelled. Throws on a write failure (FR-PRJ-008).
  */
 export async function saveFile(data: Uint8Array, suggestedName: string, ext: string, description: string, target?: SaveTarget): Promise<SaveTarget | null> {
+  if (isNativeAndroid()) return (await shareFile(data, suggestedName)) ? { name: suggestedName } : null;
   const blob = new Blob([data as BlobPart], { type: 'application/octet-stream' });
   const w = picker();
   if (target?.handle || w.showSaveFilePicker) {

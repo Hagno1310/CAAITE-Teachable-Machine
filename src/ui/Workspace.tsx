@@ -13,7 +13,11 @@ import { deleteAutosave, putAutosave, storageEstimate } from '../platform/autosa
 import { saveFile, type SaveTarget } from '../platform/files';
 import type { ProjectType } from '../core/projectTypes';
 import { effectiveBatchSize, trainingSampleCount } from '../core/settings';
-import { modelStatus, trainingErrorKind, trainingReadiness } from '../core/training';
+import { modelStatus, slowTrainingWarning, trainingErrorKind, trainingReadiness } from '../core/training';
+import { keepAwake } from '../platform/device';
+import { isAndroid } from './camera';
+import { NextStep, Stepper, type Step } from './Stepper';
+import { NARROW, useMediaQuery } from './useMediaQuery';
 import { initBackend, switchToWasm, type Backend } from './backend';
 import { ClassCard, type ImportProgress, type SkipReason } from './ClassCard';
 import { ExportDialog } from './ExportDialog';
@@ -79,6 +83,8 @@ export function Workspace({ type, opened, onExit, onOpen }: {
   const [drawerFor, setDrawerFor] = useState<string | null>(null); // class id
   const [report, setReport] = useState<{ className: string; rows: { name: string; reason: SkipReason }[] } | null>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const narrow = useMediaQuery(NARROW);
+  const [step, setStep] = useState<Step>(1);
 
   // Async work (imports, recording, training, preview) may finish after the user leaves the workspace.
   const alive = useRef(true);
@@ -146,10 +152,12 @@ export function Workspace({ type, opened, onExit, onOpen }: {
     };
   }, [base]); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the base model is ready
 
-  // NFR-MOT-005: no blur or decorative motion while the GPU is busy training.
+  // NFR-MOT-005: no blur or decorative motion while the GPU is busy training. FR-TRN-010: the screen stays on.
   useEffect(() => {
-    document.documentElement.dataset.training = String(train.status === 'training');
-    return () => { delete document.documentElement.dataset.training; };
+    const on = train.status === 'training';
+    document.documentElement.dataset.training = String(on);
+    if (on) void keepAwake(true);
+    return () => { delete document.documentElement.dataset.training; if (on) void keepAwake(false); };
   }, [train.status]);
 
   // A new model replaces (and frees) the previous one; unmount frees the last.
@@ -389,6 +397,23 @@ export function Workspace({ type, opened, onExit, onOpen }: {
     else void autosaver.current?.reset().then(() => deleteAutosave(sessionKey.current));
   }, [project, settings, model, name, dirty, opening]);
 
+  // FR-TRN-009: on Android, going to the background cancels training (the WebView is throttled or killed there);
+  // the user is told when they come back, not while away.
+  const cancelledAway = useRef(false);
+  useEffect(() => {
+    if (!isAndroid()) return;
+    const on = () => {
+      if (document.visibilityState === 'hidden') {
+        if (stopper.current) { cancelledAway.current = true; stopper.current.abort(); }
+      } else if (cancelledAway.current) {
+        cancelledAway.current = false;
+        current.current.pushToast({ message: current.current.t.train.background });
+      }
+    };
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
+
   /** The user decided (saved or discarded): stop autosaving this workspace and forget the autosave. */
   async function leaveWith(go: () => void) {
     await autosaver.current?.reset();
@@ -413,6 +438,13 @@ export function Workspace({ type, opened, onExit, onOpen }: {
         return { id, name: c?.name ?? '?', color: c?.color ?? 1 };
       })
     : null;
+
+  // Phone stepper (UI-SPEC §4.7). No fill-forwards on the step animation: a filled transform makes the column the
+  // containing block of the fixed Export button. ③ needs a model; it falls back to ② when the model goes away.
+  const previewLocked = !model;
+  useEffect(() => { if (previewLocked && step === 3) setStep(2); }, [previewLocked, step]);
+  const goTo = (s: Step) => { setCaptureFor(null); setStep(s); window.scrollTo({ top: 0 }); };
+  const shown = (s: Step) => (step === s ? 'max-md:motion-safe:animate-[step-in_var(--dur-slow)_var(--ease-out)_backwards] max-md:motion-reduce:animate-[fade-in_var(--dur-base)_backwards]' : 'max-md:hidden');
 
   return (
     <div className="relative min-h-full flex flex-col">
@@ -441,19 +473,23 @@ export function Workspace({ type, opened, onExit, onOpen }: {
           {base === 'error' ? t.workspace.baseFailed : t.workspace.loadingBase}
         </p>
       )}
+      <Stepper step={step} done={[trainingReadiness(project).ok, status === 'current' && !training]} previewLocked={previewLocked} onStep={goTo} />
       {/* ≥1024px: a data-flow diagram (UI-SPEC §4.1, #18): classes → Training → Preview, the right two columns
-          sticky and vertically centred, joined by FlowConnectors. Narrower screens stack (stepper: #12). */}
-      <main ref={mainRef} className="relative flex-1 w-full p-3 sm:p-6 lg:px-10 lg:py-0 grid gap-3 sm:gap-4 lg:gap-x-12 xl:gap-x-20 2xl:gap-x-28 lg:justify-center items-start
-        grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(300px,440px)_minmax(220px,280px)_minmax(300px,420px)]">
+          sticky and vertically centred, joined by FlowConnectors. 768–1023px: classes | Training above Preview.
+          < 768px: one step at a time. */}
+      <main ref={mainRef} className={`relative flex-1 w-full p-3 sm:p-6 lg:px-10 lg:py-0 grid gap-3 sm:gap-4 lg:gap-x-12 xl:gap-x-20 2xl:gap-x-28 lg:justify-center items-start
+        grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:max-lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(300px,440px)_minmax(220px,280px)_minmax(300px,420px)]
+        ${step === 3 && classMeta ? 'max-md:pb-[calc(88px+env(safe-area-inset-bottom))]' : ''}`}>
         <FlowConnectors container={mainRef} classes={project.classes} training={training}
           trained={!training && status === 'current'} />
-        <div className="relative grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4 lg:py-6 lg:min-h-[calc(100dvh-48px)] lg:content-center">
+        <div className={`relative grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4 md:max-lg:row-span-2 lg:py-6 lg:min-h-[calc(100dvh-48px)] lg:content-center ${shown(1)}`}>
           {project.classes.map((c) => (
             <ClassCard key={c.id} cls={c} disabled={base !== 'ready' || training} progress={importState[c.id]} onFiles={(f) => addFiles(c.id, f)}
               captureOpen={captureFor === c.id}
               onToggleCapture={() => setCaptureFor((id) => (id === c.id ? null : c.id))}
               onCapture={captureInto(c.id)}
               onCameraLost={() => { setCaptureFor(null); pushToast({ message: t.webcam.lost }); }}
+              onRotated={() => pushToast({ message: t.webcam.rotated })}
               actions={{
                 checkName: (input) => ops.checkClassName(input, project.classes, c.id),
                 onRename: (name) => update((p) => ops.renameClass(p, c.id, name)),
@@ -470,20 +506,24 @@ export function Workspace({ type, opened, onExit, onOpen }: {
             <PlusIcon className="size-4" /> {t.classCard.addClass}
           </button>
           {ops.tooManyClasses(project) && <p role="status" className="text-[13px] text-chalk pl-3 border-l-2 border-signal-blue">{t.classCard.tooMany}</p>}
+          <NextStep label={t.stepper.nextTrain} onClick={() => goTo(2)} />
         </div>
-        <div data-flow-scroll className="relative lg:sticky lg:top-12 lg:h-[calc(100dvh-48px)] lg:flex lg:flex-col lg:overflow-y-auto lg:py-6 lg:px-8 lg:-mx-8">
-          <div className="lg:my-auto">
+        <div data-flow-scroll className={`relative md:max-lg:col-start-2 lg:sticky lg:top-12 lg:h-[calc(100dvh-48px)] lg:flex lg:flex-col lg:overflow-y-auto lg:py-6 lg:px-8 lg:-mx-8 ${shown(2)}`}>
+          <div className="grid gap-3 lg:my-auto">
           <TrainPanel readiness={trainingReadiness(project)} state={train} canStart={base === 'ready' && !importing && pendingFrames === 0}
             onTrain={onTrain} onStop={() => stopper.current?.abort()}
             settings={settings} defaults={DEFAULT_SETTINGS[type]} onSettings={setSettings}
             reducedBatch={(() => { const b = effectiveBatchSize(settings.batchSize, trainingSampleCount(project)); return b.reduced ? b.batchSize : null; })()}
             modelStatus={status} canTryWasm={backend !== 'wasm'} onTryWasm={onTryWasm}
-            hasModel={!!model} onInsights={model?.report ? () => setInsightsOpen(true) : null} />
+            hasModel={!!model} onInsights={model?.report ? () => setInsightsOpen(true) : null}
+            slow={slowTrainingWarning(project, isAndroid())} />
+          {!previewLocked && !training && <NextStep label={t.stepper.nextPreview} onClick={() => goTo(3)} />}
           </div>
         </div>
-        <div data-flow-scroll className="relative lg:sticky lg:top-12 lg:h-[calc(100dvh-48px)] lg:flex lg:flex-col lg:overflow-y-auto lg:py-6 lg:px-8 lg:-mx-8">
+        <div data-flow-scroll className={`relative md:max-lg:col-start-2 lg:sticky lg:top-12 lg:h-[calc(100dvh-48px)] lg:flex lg:flex-col lg:overflow-y-auto lg:py-6 lg:px-8 lg:-mx-8 ${shown(3)}`}>
           <div className="lg:my-auto">
-          <PreviewPanel classes={classMeta} classify={classify} cameraBusy={captureFor !== null} onExport={() => setExportOpen(true)} />
+          {/* On a phone the preview is off-screen outside step ③: keep its camera closed there too. */}
+          <PreviewPanel classes={classMeta} classify={classify} cameraBusy={captureFor !== null || (narrow && step !== 3)} onExport={() => setExportOpen(true)} />
           </div>
         </div>
       </main>

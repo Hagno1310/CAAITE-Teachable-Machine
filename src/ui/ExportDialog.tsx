@@ -6,6 +6,7 @@ import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
 import { CloseIcon } from './icons';
 import { IconButton } from './StartScreen';
+import { isNativeAndroid, shareFile } from '../platform/device';
 
 const ZIP_NAME = 'tm-my-image-model.zip';
 const CONVERT = `python -m pip install tensorflowjs
@@ -50,6 +51,10 @@ export function ExportDialog({ open, stale, build, onClose }: {
         'weights.bin': new Uint8Array(pkg['weights.bin']),
         'metadata.json': strToU8(pkg['metadata.json']),
       });
+      if (isNativeAndroid()) { // FR-EXP-005
+        setStatus((await shareFile(zip, ZIP_NAME)) ? { kind: 'done' } : { kind: 'idle' });
+        return;
+      }
       const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
       const a = Object.assign(document.createElement('a'), { href: url, download: ZIP_NAME });
       a.click();
@@ -68,7 +73,7 @@ export function ExportDialog({ open, stale, build, onClose }: {
 
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="export-title"
-      className="m-auto w-[min(720px,calc(100vw-16px))] max-h-[calc(100dvh-16px)] bg-graphite text-snow rounded-lg hairline shadow-panel p-0 open:motion-safe:animate-rise">
+      className="m-auto w-[min(720px,calc(100vw-16px))] max-h-[calc(100dvh-16px)] max-md:w-full max-md:max-w-none max-md:h-dvh max-md:max-h-none max-md:rounded-none max-md:pb-[env(safe-area-inset-bottom)] bg-graphite text-snow rounded-lg hairline shadow-panel p-0 open:motion-safe:animate-rise">
       <div className="sticky top-0 z-10 flex items-center justify-between pl-6 pr-2 h-14 bg-graphite border-b-[length:var(--hairline)] border-[var(--line)]">
         <h2 id="export-title" className="text-subheading font-normal">{t.export.title}</h2>
         <IconButton label={t.export.close} onClick={onClose}><CloseIcon /></IconButton>
@@ -87,7 +92,7 @@ export function ExportDialog({ open, stale, build, onClose }: {
             <div className="flex flex-wrap items-center gap-3">
               <button type="button" onClick={download} disabled={status.kind === 'packing'}
                 className="min-h-11 px-5 rounded-pill bg-bone text-ink press disabled:opacity-60">
-                {status.kind === 'packing' ? t.export.packing : stale ? t.export.downloadStale : t.export.download}
+                {status.kind === 'packing' ? t.export.packing : isNativeAndroid() ? (stale ? t.export.shareStale : t.export.share) : stale ? t.export.downloadStale : t.export.download}
               </button>
               <span role="status" aria-live="polite" className="text-[13px]">
                 {status.kind === 'done' && <span className="text-mint">✓ {fmt(t.export.done, { file: ZIP_NAME })}</span>}

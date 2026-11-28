@@ -56,7 +56,7 @@ export function StartScreen({ onCreate, onOpen, onOpenSettings }: { onCreate: (t
 
 export function TopBar({ title, leading, action }: { title: string; leading?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <header className="sticky top-0 z-10 h-12 flex items-center gap-2 px-2 sm:px-4 bg-void/80 lg:backdrop-blur-md border-b-[length:var(--hairline)] border-[var(--line)]">
+    <header className="sticky top-0 z-10 h-[calc(48px+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] flex items-center gap-2 px-2 sm:px-4 bg-void/80 lg:backdrop-blur-md border-b-[length:var(--hairline)] border-[var(--line)]">
       {leading}
       <span className="px-2 text-chalk truncate">{title}</span>
       <span className="ml-auto">{action}</span>
