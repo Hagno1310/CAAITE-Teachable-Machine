@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
 import { CloseIcon } from './icons';
@@ -86,6 +86,54 @@ export function UnsavedDialog({ open, name, onSave, onDiscard, onCancel }: {
         <button type="button" onClick={onDiscard} className="min-h-11 px-5 rounded-pill bg-white/5 hover:bg-white/10 text-coral press">{t.project.discard}</button>
         <button type="button" onClick={onCancel} className="min-h-11 px-5 rounded-pill bg-white/5 hover:bg-white/10 text-snow press">{t.project.cancel}</button>
         <button type="button" data-autofocus onClick={onSave} className="min-h-11 px-5 rounded-pill bg-bone text-ink press">{t.project.saveAndContinue}</button>
+      </div>
+    </dialog>
+  );
+}
+
+/**
+ * M1 (UI-SPEC §5, FR-REC-002/003): offer the autosave found at launch. Skip asks once more; an autosave that can't
+ * be read is offered as a raw file instead.
+ */
+export function RecoveryDialog({ open, name, savedAt, classes, samples, broken, onRecover, onDiscard, onExportRaw }: {
+  open: boolean; name: string; savedAt: number; classes: number; samples: number; broken: boolean;
+  onRecover: () => void; onDiscard: () => void; onExportRaw: () => void;
+}) {
+  const { t, lang } = useI18n();
+  const ref = useModal(open);
+  const [confirmSkip, setConfirmSkip] = useState(false);
+  const confirmSkipWasShown = useRef(false); // after Back, focus returns to Recover (the dialog is already open)
+  if (confirmSkip) confirmSkipWasShown.current = true;
+  const time = new Date(savedAt).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+  const primary = 'min-h-11 px-5 rounded-pill bg-bone text-ink press';
+  const ghost = 'min-h-11 px-5 rounded-pill bg-white/5 hover:bg-white/10 text-snow press';
+  return (
+    // No dismissal without a decision: Esc is refused, and if the browser closes it anyway (a repeated Esc), it reopens.
+    <dialog ref={ref} onCancel={(e) => e.preventDefault()} onClose={() => open && ref.current?.showModal()} aria-labelledby="recover-title" aria-describedby="recover-body"
+      className="m-auto w-[min(460px,calc(100vw-32px))] bg-graphite text-snow rounded-lg hairline shadow-panel p-6 open:motion-safe:animate-rise">
+      <h2 id="recover-title" className="text-subheading font-normal leading-[1.35]">{t.project.recoverTitle}</h2>
+      <p id="recover-body" className="mt-2 text-chalk leading-[1.5]">
+        {broken ? t.project.recoverBroken
+          : confirmSkip ? t.project.skipConfirm
+          : fmt(t.project.recoverBody, { name, time, classes, samples })}
+      </p>
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
+        {broken ? (
+          <>
+            <button type="button" onClick={onDiscard} className={`${ghost} text-coral`}>{t.project.skipYes}</button>
+            <button type="button" data-autofocus onClick={onExportRaw} className={primary}>{t.project.exportRaw}</button>
+          </>
+        ) : confirmSkip ? (
+          <>
+            <button type="button" onClick={onDiscard} className={`${ghost} text-coral`}>{t.project.skipYes}</button>
+            <button type="button" autoFocus onClick={() => setConfirmSkip(false)} className={primary}>{t.project.back}</button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => setConfirmSkip(true)} className={ghost}>{t.project.skip}</button>
+            <button type="button" data-autofocus autoFocus={confirmSkipWasShown.current} onClick={onRecover} className={primary}>{t.project.recover}</button>
+          </>
+        )}
       </div>
     </dialog>
   );

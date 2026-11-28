@@ -8,7 +8,11 @@ import type { ModelStatus } from '../core/training';
 import { openFile, type SaveTarget } from '../platform/files';
 
 /** A project file that was just read, waiting to be opened in a workspace. */
-export type OpenedProject = { file: ProjectFile; name: string; target?: SaveTarget };
+/**
+ * `recoveredFrom`: the autosave record it was restored from. The project starts with unsaved changes (FR-REC-002) and
+ * that record is only removed once this workspace has loaded it and written its own autosave.
+ */
+export type OpenedProject = { file: ProjectFile; name: string; target?: SaveTarget; recoveredFrom?: string };
 
 const dataUrlToBytes = (url: string) => Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
 const bytesToDataUrl = (b: Uint8Array) => {

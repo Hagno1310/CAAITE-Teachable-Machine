@@ -8,6 +8,8 @@ import { safeFileName } from '../core/fileName';
 import { createProject, newId, type Project } from '../core/project';
 import { FILE_EXT, writeProjectFile } from '../core/projectFile';
 import { enabledProjectTypes } from '../core/projectTypes';
+import { createAutosaver, lowOnStorage } from '../core/autosave';
+import { deleteAutosave, putAutosave, storageEstimate } from '../platform/autosaveStore';
 import { saveFile, type SaveTarget } from '../platform/files';
 import type { ProjectType } from '../core/projectTypes';
 import { effectiveBatchSize, trainingSampleCount } from '../core/settings';
@@ -116,8 +118,10 @@ export function Workspace({ type, opened, onExit, onOpen }: {
         setModel(r.model);
         // A model saved as current matches the opened data; a stale one stays stale.
         trainedProject.current = r.model ? (opened.file.model?.stale ? { type, classes: [] } : r.project) : null;
-        saved.current = { project: r.project, settings: opened.file.settings, model: r.model };
+        // A recovered autosave is unsaved work: compare against an empty project so it shows as changed.
+        saved.current = opened.recoveredFrom ? { project: { type, classes: [] }, settings: opened.file.settings, model: null } : { project: r.project, settings: opened.file.settings, model: r.model };
         setOpening(null);
+
       }, () => {
         if (cancelled) return;
         // FR-PRJ-006: a file that fails while loading must not stay attached: Ctrl+S would overwrite it with nothing.
@@ -287,13 +291,65 @@ export function Workspace({ type, opened, onExit, onOpen }: {
     }
   }
 
+  // Autosave (FR-REC-001, ADR-0005): while there are unsaved changes, the project is kept in IndexedDB as .tmc
+  // bytes, written at most 2 s after each change. Saving, or deciding to leave, removes it.
+  const current = useRef({ settings, model, name, status, t, pushToast });
+  current.current = { settings, model, name, status, t, pushToast };
+  const sessionKey = useRef(crypto.randomUUID()); // this workspace's own autosave record
+  const handedOff = useRef(false);
+  const warnedLowStorage = useRef(false);
+  const autosaver = useRef<ReturnType<typeof createAutosaver> | null>(null);
+  useEffect(() => {
+    const a = createAutosaver(async () => {
+      const p = latestProject.current;
+      const { settings: st, model: m, name: n, status: s, t: tt, pushToast: toast } = current.current;
+      const warn = () => { if (!warnedLowStorage.current) { warnedLowStorage.current = true; toast({ message: tt.project.lowStorage }); } };
+      const file = await toProjectFile(p, st, m, s);
+      try {
+        await putAutosave(sessionKey.current, {
+          savedAt: Date.now(), name: n,
+          classes: p.classes.length, samples: p.classes.reduce((k, c) => k + c.samples.length, 0),
+          bytes: writeProjectFile(file, __APP_VERSION__),
+        });
+      } catch (e) {
+        warn(); // most likely QuotaExceededError: say so instead of failing silently (FR-REC-004)
+        throw e;
+      }
+      if (lowOnStorage(await storageEstimate())) warn();
+    });
+    autosaver.current = a;
+    return () => a.dispose();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- one autosaver per workspace
+  useEffect(() => {
+    if (opening) return;
+    if (dirty) {
+      autosaver.current?.changed();
+      // Recovered work now lives in this workspace: once its own autosave is stored, drop the record it came from.
+      const from = opened?.recoveredFrom;
+      if (from && !handedOff.current) {
+        handedOff.current = true;
+        void autosaver.current?.flush().then(() => deleteAutosave(from));
+      }
+    }
+    // Nothing unsaved: cancel what is pending, let a running write finish, then remove only this session's record.
+    else void autosaver.current?.reset().then(() => deleteAutosave(sessionKey.current));
+  }, [project, settings, model, name, dirty, opening]);
+
+  /** The user decided (saved or discarded): stop autosaving this workspace and forget the autosave. */
+  async function leaveWith(go: () => void) {
+    await autosaver.current?.reset();
+    autosaver.current?.dispose();
+    await deleteAutosave(sessionKey.current);
+    go();
+  }
+
   /** Runs `leave` now, or after asking to save when there are unsaved changes. */
   const guard = (run: () => void, needsClick = false) => (dirty ? setPendingLeave({ run, needsClick }) : run());
   async function openAnother() {
     const r = await pickProject(t.project, enabledProjectTypes());
     if (!r) return;
     if ('error' in r) pushToast({ message: r.error }); // FR-PRJ-006: the current project stays as it is
-    else onOpen(r.opened);
+    else void leaveWith(() => onOpen(r.opened));
   }
   const importing = Object.values(imports).some((p) => p.done < p.total);
   const classMeta: ClassMeta[] | null = model && !training
@@ -307,9 +363,9 @@ export function Workspace({ type, opened, onExit, onOpen }: {
   return (
     <div className="relative min-h-full flex flex-col">
       <TopBar title={dirty ? `${name} •` : name}
-        leading={<IconButton label={t.workspace.back} onClick={() => guard(onExit)}><BackIcon /></IconButton>}
+        leading={<IconButton label={t.workspace.back} onClick={() => guard(() => leaveWith(onExit))}><BackIcon /></IconButton>}
         action={<ProjectMenu disabled={training || !!opening} actions={{
-          onNew: () => guard(onExit),
+          onNew: () => guard(() => leaveWith(onExit)),
           onOpen: () => guard(openAnother, true),
           onSave: () => { void save(false); },
           onSaveAs: () => { void save(true); },
