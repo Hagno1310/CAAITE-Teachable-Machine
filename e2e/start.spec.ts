@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectNoHScroll } from './helpers';
 
 // Seam (4): the real app in a browser. Electron/Android packaging is verified by the CI build jobs.
 
@@ -47,8 +48,7 @@ for (const width of [1440, 1024, 390]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    const hasHScroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-    expect(hasHScroll, 'no horizontal scroll').toBe(false);
+    await expectNoHScroll(page, 'no horizontal scroll');
     await page.screenshot({ path: `test-results/screens/S0-${width}.png`, fullPage: true });
     await page.getByRole('button', { name: 'Cài đặt' }).click();
     await page.screenshot({ path: `test-results/screens/M4-${width}.png` });

@@ -1,8 +1,9 @@
-import { useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
+import type { NameCheck } from '../core/classes';
 import type { ClassDef } from '../core/project';
 import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
-import { CameraIcon } from './icons';
+import { CameraIcon, MoreIcon } from './icons';
 import { classColor, IMAGE_ACCEPT } from './imageInput';
 import { WebcamCapture } from './WebcamCapture';
 
@@ -10,7 +11,16 @@ const STRIP = 16; // enough to fill the widest card in one row
 
 export type ImportProgress = { done: number; total: number; skipped: number };
 
-export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onToggleCapture, onCapture, onCameraLost }: {
+export type ClassActions = {
+  checkName: (input: string) => NameCheck;
+  onRename: (name: string) => void;
+  onToggleEnabled: () => void;
+  onClearAll: () => void;
+  onDelete: () => void;
+  onViewAll: () => void;
+};
+
+export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onToggleCapture, onCapture, onCameraLost, actions }: {
   cls: ClassDef;
   disabled: boolean;
   progress?: ImportProgress;
@@ -19,6 +29,7 @@ export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onTog
   onToggleCapture: () => void;
   onCapture: (frame: HTMLCanvasElement) => Promise<void>;
   onCameraLost: () => void;
+  actions: ClassActions;
 }) {
   const { t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
@@ -41,26 +52,31 @@ export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onTog
       className={`relative bg-graphite rounded-md hairline shadow-card p-4 sm:p-5 ${dragOver ? 'outline-2 outline-dashed outline-signal-blue outline-offset-[-2px]' : ''}`}
     >
       <header className="flex items-center gap-2 min-h-11">
-        <span className="size-2 rounded-full shrink-0" style={{ background: classColor(cls.color) }} aria-hidden="true" />
-        <h3 className="text-base font-[450] truncate">{cls.name}</h3>
-        <span className="ml-auto text-fog tabular-nums">{fmt(t.classCard.samples, { n: cls.samples.length })}</span>
+        <span className={`size-2 rounded-full shrink-0 transition-opacity duration-[var(--dur-fast)] ${cls.enabled ? '' : 'opacity-40'}`} style={{ background: classColor(cls.color) }} aria-hidden="true" />
+        <ClassName name={cls.name} disabled={disabled} checkName={actions.checkName} onRename={actions.onRename} />
+        {!cls.enabled && <span className="shrink-0 px-1.5 py-0.5 rounded-xs hairline text-[12px] text-ash">{t.classCard.disabled}</span>}
+        <span className="ml-auto shrink-0 text-fog tabular-nums">{fmt(t.classCard.samples, { n: cls.samples.length })}</span>
+        <ClassMenu cls={cls} disabled={disabled} actions={actions} />
       </header>
 
-      {/* Fixed-height, single-row strip: new samples never push the camera frame below it down while recording. */}
-      {cls.samples.length === 0 ? (
-        <p className="mt-3 h-12 flex items-center px-3 rounded-xs border border-dashed border-[var(--line)] text-[13px] leading-[1.4] text-fog line-clamp-2">
-          {t.classCard.empty}
-        </p>
-      ) : (
-        <ul className="mt-3 h-12 flex gap-1 overflow-hidden [mask-image:linear-gradient(to_right,#000_85%,transparent)]"
-          aria-label={fmt(t.classCard.samples, { n: cls.samples.length })}>
-          {recent.map((s) => (
-            <li key={s.id} className="shrink-0 motion-safe:animate-[pop_var(--dur-base)_var(--ease-out)_both]">
-              <img src={s.thumb} alt="" width={48} height={48} className="size-12 rounded-xs object-cover bg-charcoal" />
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className={`transition-opacity duration-[var(--dur-fast)] ${cls.enabled ? '' : 'opacity-50'}`}>
+        {/* Fixed-height, single-row strip: new samples never push the camera frame below it down while recording. */}
+        {cls.samples.length === 0 ? (
+          <p className="mt-3 h-12 flex items-center px-3 rounded-xs border border-dashed border-[var(--line)] text-[13px] leading-[1.4] text-fog line-clamp-2">
+            {t.classCard.empty}
+          </p>
+        ) : (
+          <button type="button" disabled={disabled} onClick={actions.onViewAll} aria-label={`${t.classCard.viewAll}: ${fmt(t.classCard.samples, { n: cls.samples.length })}`}
+            className="mt-3 block w-full rounded-xs">
+            <span className="h-12 flex gap-1 overflow-hidden [mask-image:linear-gradient(to_right,#000_85%,transparent)]">
+              {recent.map((s) => (
+                <img key={s.id} src={s.thumb} alt="" width={48} height={48}
+                  className="shrink-0 size-12 rounded-xs object-cover bg-charcoal motion-safe:animate-[pop_var(--dur-base)_var(--ease-out)_both]" />
+              ))}
+            </span>
+          </button>
+        )}
+      </div>
 
       {captureOpen && <WebcamCapture disabled={disabled} onCapture={onCapture} onLost={onCameraLost} />}
 
@@ -84,5 +100,88 @@ export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onTog
       </div>
       {dragOver && <p className="absolute inset-0 grid place-items-center rounded-md bg-void/70 text-snow pointer-events-none">{t.classCard.dropHint}</p>}
     </section>
+  );
+}
+
+/** FR-CLS-002/003: click to edit; Enter/blur saves, Esc cancels, empty keeps the old name, a duplicate stays open with an error. */
+function ClassName({ name, disabled, checkName, onRename }: { name: string; disabled: boolean; checkName: ClassActions['checkName']; onRename: (n: string) => void }) {
+  const { t } = useI18n();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(name);
+  const [duplicate, setDuplicate] = useState(false);
+  const cancelled = useRef(false); // Esc unmounts the input, which fires blur: that blur must not save
+
+  useEffect(() => { if (disabled) setEditing(false); }, [disabled]);
+
+  const commit = () => {
+    if (cancelled.current) return;
+    const r = checkName(draft);
+    if (r.kind === 'duplicate') { setDuplicate(true); return; } // stays open with the error
+    if (r.kind === 'ok' && r.name !== name) onRename(r.name);
+    setEditing(false);
+    setDuplicate(false);
+  };
+
+  if (!editing) {
+    return (
+      <button type="button" disabled={disabled} onClick={() => { cancelled.current = false; setDraft(name); setEditing(true); }} title={t.classCard.rename}
+        className="min-w-0 min-h-11 -my-2 px-1 -mx-1 rounded-xs text-left text-base font-[450] truncate hover:bg-white/5 disabled:hover:bg-transparent">
+        <h3 className="truncate">{name}</h3>
+      </button>
+    );
+  }
+  return (
+    <div className="relative min-w-0 flex-1">
+      <input autoFocus value={draft} aria-label={t.classCard.nameLabel} aria-invalid={duplicate}
+        aria-describedby={duplicate ? 'name-error' : undefined}
+        onChange={(e) => { setDraft(e.target.value); setDuplicate(false); }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit();
+          if (e.key === 'Escape') { e.stopPropagation(); cancelled.current = true; setEditing(false); setDuplicate(false); }
+        }}
+        onBlur={commit}
+        className={`w-full min-h-11 -my-2 px-2 rounded-xs bg-charcoal text-base font-[450] outline-none
+          ${duplicate ? 'ring-[1.5px] ring-coral' : 'ring-[1.5px] ring-ring-blue/60'}`} />
+      {duplicate && <p id="name-error" role="alert" className="absolute left-0 top-full mt-2 z-10 px-2 py-1 rounded-xs bg-void text-[13px] text-coral shadow-panel">{t.classCard.duplicate}</p>}
+    </div>
+  );
+}
+
+function ClassMenu({ cls, disabled, actions }: { cls: ClassDef; disabled: boolean; actions: ClassActions }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+
+  const item = (label: string, run: () => void, danger = false, off = false) => (
+    <li role="none">
+      <button type="button" role="menuitem" disabled={off} onClick={() => { setOpen(false); run(); }}
+        className={`w-full min-h-11 px-4 text-left hover:bg-white/5 disabled:opacity-40 ${danger ? 'text-coral' : 'text-snow'}`}>{label}</button>
+    </li>
+  );
+
+  return (
+    <div ref={root} className="relative shrink-0">
+      <button type="button" aria-label={`${t.classCard.menu}: ${cls.name}`} aria-haspopup="menu" aria-expanded={open} disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+        className="grid place-items-center size-11 -my-2 -mr-2 rounded-pill text-fog hover:text-snow hover:bg-white/5 press disabled:opacity-40">
+        <MoreIcon />
+      </button>
+      {open && (
+        <ul role="menu" className="absolute right-0 top-full mt-1 z-20 min-w-[200px] py-1 bg-graphite rounded-md hairline shadow-panel motion-safe:animate-rise">
+          {item(cls.enabled ? t.classCard.disable : t.classCard.enable, actions.onToggleEnabled)}
+          {item(t.classCard.clearAll, actions.onClearAll, true, cls.samples.length === 0)}
+          {item(t.classCard.delete, actions.onDelete, true)}
+        </ul>
+      )}
+    </div>
   );
 }

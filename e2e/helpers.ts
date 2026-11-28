@@ -20,3 +20,17 @@ export async function pngs(page: Page, rgb: [number, number, number], count: num
   }, { rgb, count, size });
   return data.map((b64, i) => ({ name: `${prefix}-${i}.png`, mimeType: 'image/png', buffer: Buffer.from(b64, 'base64') }));
 }
+
+/** No horizontal page scroll; on failure the message names the overflowing elements (after animations settle). */
+export async function expectNoHScroll(page: Page, label: string) {
+  const offenders = await page.evaluate(async () => {
+    await Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})));
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+    if (document.documentElement.scrollWidth <= window.innerWidth) return [];
+    return [...document.querySelectorAll('body *')]
+      .filter((e) => e.getBoundingClientRect().right > window.innerWidth + 0.5)
+      .map((e) => `${e.tagName.toLowerCase()}[${e.getAttribute('aria-label') ?? ''}].${String(e.className).slice(0, 50)} right=${Math.round(e.getBoundingClientRect().right)}`)
+      .slice(0, 8);
+  });
+  if (offenders.length) throw new Error(`horizontal scroll ${label}:\n${offenders.join('\n')}`);
+}

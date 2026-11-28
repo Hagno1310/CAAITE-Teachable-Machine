@@ -27,6 +27,6 @@ export function createProject(type: ProjectType, className: (n: number) => strin
   return { type, classes: [1, 2].map((n) => newClass(n, className)) };
 }
 
-function newClass(n: number, className: (n: number) => string): ClassDef {
-  return { id: newId(), name: className(n), color: ((n - 1) % CLASS_COLORS) + 1, enabled: true, samples: [] };
+export function newClass(n: number, className: (n: number) => string, color = ((n - 1) % CLASS_COLORS) + 1): ClassDef {
+  return { id: newId(), name: className(n), color, enabled: true, samples: [] };
 }

@@ -3,35 +3,32 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, predict, trainClassifier, type TrainedModel } from '../core/classifier';
 import { exportTfjsPackage } from '../core/export';
 import { loadImageEmbedder, type Embedder } from '../core/embedder';
-import { createProject, newId, type Project, type Sample } from '../core/project';
+import * as ops from '../core/classes';
+import { createProject, newId, type Project } from '../core/project';
 import type { ProjectType } from '../core/projectTypes';
 import { trainingReadiness } from '../core/training';
 import { ClassCard, type ImportProgress } from './ClassCard';
 import { ExportDialog } from './ExportDialog';
 import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
-import { BackIcon, CloseIcon } from './icons';
+import { BackIcon, PlusIcon } from './icons';
+import { ConfirmDialog, SamplesDrawer } from './Modal';
 import { imageFileToCanvas, thumbnail } from './imageInput';
 import { PreviewPanel, type ClassMeta } from './PreviewPanel';
 import { IconButton, TopBar } from './StartScreen';
+import { MAX_TOASTS, Toasts, type ToastState } from './Toast';
 import { TrainPanel, type TrainState } from './TrainPanel';
 
 const MOBILENET_URL = `${import.meta.env.BASE_URL}models/mobilenet_v2_035_224/model.json`;
-const TOAST_MS = 5000;
 
-type Action = { type: 'addSample'; classId: string; sample: Sample };
-
-function reducer(p: Project, a: Action): Project {
-  switch (a.type) {
-    case 'addSample':
-      return { ...p, classes: p.classes.map((c) => (c.id === a.classId ? { ...c, samples: [...c.samples, a.sample] } : c)) };
-  }
-}
+/** Every change is a pure core operation applied to the latest project (concurrent imports/recording stay safe). */
+const apply = (p: Project, op: (p: Project) => Project) => op(p);
 
 /** S1 workspace (UI-SPEC §4). */
 export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => void }) {
   const { t } = useI18n();
-  const [project, dispatch] = useReducer(reducer, undefined, () => createProject(type, (n) => fmt(t.workspace.className, { n })));
+  const className = useCallback((n: number) => fmt(t.workspace.className, { n }), [t]);
+  const [project, update] = useReducer(apply, undefined, () => createProject(type, className));
   const [base, setBase] = useState<'loading' | 'ready' | 'error'>('loading');
   const embedder = useRef<Embedder | null>(null);
   const [imports, setImports] = useState<Record<string, ImportProgress>>({});
@@ -42,7 +39,12 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
   const [captureFor, setCaptureFor] = useState<string | null>(null); // one camera capture open at a time
   const [pendingFrames, setPendingFrames] = useState(0); // webcam frames still being embedded
   const [exportOpen, setExportOpen] = useState(false);
-  const [toast, setToast] = useState<{ message: string; at: number } | null>(null); // `at` restarts the timer for a repeated message
+  const [toasts, setToasts] = useState<ToastState[]>([]);
+  const pushToast = useCallback((t: Omit<ToastState, 'at'>) => setToasts((ts) => [...ts, { ...t, at: Date.now() + Math.random() }].slice(-MAX_TOASTS)), []);
+  const dismissToast = useCallback((at: number) => setToasts((ts) => ts.filter((x) => x.at !== at)), []);
+  const deletedClasses = useRef(new Set<string>()); // stops a running import into a class that was deleted
+  const [confirmClear, setConfirmClear] = useState<string | null>(null); // class id
+  const [drawerFor, setDrawerFor] = useState<string | null>(null); // class id
 
   // Async work (imports, recording, training, preview) may finish after the user leaves the workspace.
   const alive = useRef(true);
@@ -57,12 +59,6 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
 
   // A new model replaces (and frees) the previous one; unmount frees the last.
   useEffect(() => () => model?.dispose(), [model]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(null), TOAST_MS);
-    return () => clearTimeout(id);
-  }, [toast]);
 
   // Any change to the data after training means "trained" no longer describes the data (stale banner: #6).
   const trainedProject = useRef<Project | null>(null);
@@ -81,7 +77,7 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
 
   const addSample = useCallback(async (classId: string, canvas: HTMLCanvasElement) => {
     const embedding = await embedCanvas(canvas);
-    if (alive.current) dispatch({ type: 'addSample', classId, sample: { id: newId(), thumb: thumbnail(canvas), embedding } });
+    if (alive.current) update((p) => ops.addSample(p, classId, { id: newId(), thumb: thumbnail(canvas), embedding }));
   }, [embedCanvas]);
 
   async function addFiles(classId: string, files: File[]) {
@@ -90,6 +86,7 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
     setImports((s) => ({ ...s, [classId]: { ...progress } }));
     for (const file of files) {
       if (!alive.current) return;
+      if (deletedClasses.current.has(classId)) break;
       try {
         const canvas = await imageFileToCanvas(file);
         if (!canvas) throw new Error('unsupported');
@@ -137,10 +134,33 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
     }
   }
 
+  // Deletions are undoable for 5 s (FR-CLS-004, FR-SMP-007). What was removed is read from the latest rendered
+  // project: useReducer may defer the updater, so it cannot report back synchronously.
+  function deleteClass(id: string) {
+    const { removed } = ops.removeClass(latestProject.current, id);
+    if (!removed.cls) return;
+    update((p) => ops.removeClass(p, id).project);
+    deletedClasses.current.add(id);
+    setImports(({ [id]: _, ...rest }) => rest); // a cancelled import must not keep Train blocked
+    if (captureFor === id) setCaptureFor(null);
+    if (drawerFor === id) setDrawerFor(null);
+    pushToast({ message: fmt(t.classCard.deleted, { name: removed.cls.name }), action: { label: t.classCard.undo, run: () => update((p) => ops.restoreClass(p, removed)) } });
+  }
+  function deleteSample(classId: string, sampleId: string) {
+    const { removed } = ops.removeSample(latestProject.current, classId, sampleId);
+    if (!removed.sample) return;
+    update((p) => ops.removeSample(p, classId, sampleId).project);
+    pushToast({ message: t.classCard.sampleDeleted, action: { label: t.classCard.undo, run: () => update((p) => ops.restoreSample(p, removed)) } });
+  }
+
   const training = train.status === 'training';
   const importing = Object.values(imports).some((p) => p.done < p.total);
   const classMeta: ClassMeta[] | null = model && !training
-    ? model.classIds.flatMap((id) => { const c = project.classes.find((x) => x.id === id); return c ? [{ id, name: c.name, color: c.color }] : []; })
+    // Every model output keeps a label: a class deleted after training keeps its trained name (and the model goes stale).
+    ? model.classIds.map((id) => {
+        const c = project.classes.find((x) => x.id === id) ?? trainedProject.current?.classes.find((x) => x.id === id);
+        return { id, name: c?.name ?? '?', color: c?.color ?? 1 };
+      })
     : null;
 
   return (
@@ -158,8 +178,21 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
               captureOpen={captureFor === c.id}
               onToggleCapture={() => setCaptureFor((id) => (id === c.id ? null : c.id))}
               onCapture={captureInto(c.id)}
-              onCameraLost={() => { setCaptureFor(null); setToast({ message: t.webcam.lost, at: Date.now() }); }} />
+              onCameraLost={() => { setCaptureFor(null); pushToast({ message: t.webcam.lost }); }}
+              actions={{
+                checkName: (input) => ops.checkClassName(input, project.classes, c.id),
+                onRename: (name) => update((p) => ops.renameClass(p, c.id, name)),
+                onToggleEnabled: () => update((p) => ops.toggleEnabled(p, c.id)),
+                onClearAll: () => setConfirmClear(c.id),
+                onDelete: () => deleteClass(c.id),
+                onViewAll: () => setDrawerFor(c.id),
+              }} />
           ))}
+          <button type="button" disabled={training} onClick={() => update((p) => ops.addClass(p, className))}
+            className="flex items-center justify-center gap-2 min-h-14 rounded-md border border-dashed border-[var(--line)] text-fog hover:text-snow hover:bg-white/5 press disabled:opacity-40">
+            <PlusIcon className="size-4" /> {t.classCard.addClass}
+          </button>
+          {ops.tooManyClasses(project) && <p role="status" className="text-[13px] text-chalk pl-3 border-l-2 border-signal-blue">{t.classCard.tooMany}</p>}
         </div>
         <div className="lg:sticky lg:top-16">
           <TrainPanel readiness={trainingReadiness(project)} state={train} canStart={base === 'ready' && !importing && pendingFrames === 0} onTrain={onTrain} />
@@ -177,14 +210,20 @@ export function Workspace({ type, onBack }: { type: ProjectType; onBack: () => v
           return exportTfjsPackage(e, m, classMeta.map((c) => c.name));
         }} />
 
-      <div role="status" aria-live="polite" className="fixed z-20 bottom-4 inset-x-4 sm:inset-x-auto sm:right-6 sm:bottom-6 flex justify-center pointer-events-none">
-        {toast && (
-          <p className="pointer-events-auto flex items-start gap-2 max-w-[360px] bg-graphite rounded-md hairline shadow-panel py-2 pl-4 pr-1 motion-safe:animate-rise">
-            <span className="py-2.5 leading-[1.45]">{toast.message}</span>
-            <IconButton label={t.classCard.dismiss} onClick={() => setToast(null)}><CloseIcon className="size-4" /></IconButton>
-          </p>
-        )}
-      </div>
+      <ConfirmDialog open={!!confirmClear}
+        title={fmt(t.classCard.confirmClearTitle, { n: project.classes.find((c) => c.id === confirmClear)?.samples.length ?? 0, name: project.classes.find((c) => c.id === confirmClear)?.name ?? '' })}
+        body={t.classCard.confirmClearBody} confirmLabel={t.classCard.confirmClear}
+        onConfirm={() => { const id = confirmClear; setConfirmClear(null); if (id) update((p) => ops.clearSamples(p, id)); }}
+        onCancel={() => setConfirmClear(null)} />
+
+      <SamplesDrawer open={!!drawerFor} title={fmt(t.classCard.allSamples, { name: project.classes.find((c) => c.id === drawerFor)?.name ?? '' })}
+        samples={project.classes.find((c) => c.id === drawerFor)?.samples ?? []}
+        onDelete={(sampleId) => drawerFor && deleteSample(drawerFor, sampleId)} onClose={() => setDrawerFor(null)}>
+        {/* A modal dialog makes the page inert: Undo must live inside it while it is open. */}
+        {drawerFor && <Toasts toasts={toasts} onDismiss={dismissToast} />}
+      </SamplesDrawer>
+
+      {!drawerFor && <Toasts toasts={toasts} onDismiss={dismissToast} />}
     </div>
   );
 }

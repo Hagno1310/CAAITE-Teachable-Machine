@@ -32,3 +32,9 @@ export const FlipIcon = (p: SVGProps<SVGSVGElement>) => (
 export const CameraIcon = (p: SVGProps<SVGSVGElement>) => (
   <Base {...p}><rect x="3" y="6" width="13" height="12" rx="2.5" /><path d="m16 10.5 5-3v9l-5-3" /></Base>
 );
+export const MoreIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Base {...p}><circle cx="6" cy="12" r="1" fill="currentColor" /><circle cx="12" cy="12" r="1" fill="currentColor" /><circle cx="18" cy="12" r="1" fill="currentColor" /></Base>
+);
+export const PlusIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Base {...p}><path d="M12 5v14M5 12h14" /></Base>
+);
