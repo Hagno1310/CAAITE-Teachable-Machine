@@ -14,7 +14,7 @@ import { openFile, type SaveTarget } from '../platform/files';
  */
 export type OpenedProject = { file: ProjectFile; name: string; target?: SaveTarget; recoveredFrom?: string };
 
-const dataUrlToBytes = (url: string) => Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+export const dataUrlToBytes = (url: string) => Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
 const bytesToDataUrl = (b: Uint8Array) => {
   let s = '';
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));

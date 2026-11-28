@@ -1,15 +1,16 @@
 // Project file .tmc (ADR-0004): a zip with manifest.json, the samples as JPEG and the optional trained head.
 // Embeddings are never stored — they are recomputed on open. Reading treats the file as untrusted input.
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { strFromU8, strToU8, zipSync } from 'fflate';
 import { DEFAULT_SETTINGS, type HeadArtifacts, type TrainingSettings } from './classifier';
 import { CLASS_COLORS } from './project';
 import { PROJECT_TYPES, type ProjectType } from './projectTypes';
 import { validateSettings } from './settings';
+import { safeUnzip, ZIP_LIMITS, type ZipLimits } from './zipSafety';
 
 export const SCHEMA_VERSION = 1;
 export const FILE_EXT = 'tmc';
 /** FR-SMP-006 / NFR-SEC-003 limits, checked on the zip directory before anything is extracted. */
-export const LIMITS = { maxEntries: 10_000, maxTotalBytes: 500 * 1024 * 1024 };
+export const LIMITS = ZIP_LIMITS;
 
 export type StoredSample = { id: string; jpeg: Uint8Array };
 export type StoredClass = { id: string; name: string; color: number; enabled: boolean; samples: StoredSample[] };
@@ -40,25 +41,12 @@ export function writeProjectFile(f: ProjectFile, appVersion: string): Uint8Array
   return zipSync(files, { level: 1 }); // JPEGs don't compress; keep saving fast
 }
 
-/** A zip entry name we are willing to read: relative, forward slashes, no `..` segment, no drive letter. */
-const safePath = (name: string) => !name.startsWith('/') && !/^[a-zA-Z]:/.test(name) && !name.includes('\\') && !name.split('/').includes('..');
-
-export function readProjectFile(bytes: Uint8Array, limits = LIMITS): ReadResult {
-  // 1. Inspect the directory without decompressing anything.
-  let entries = 0, total = 0, unsafe = false;
-  try {
-    unzipSync(bytes, { filter: (f) => { entries++; total += f.originalSize; if (!safePath(f.name)) unsafe = true; return false; } });
-  } catch {
-    return { ok: false, error: 'corrupt' };
-  }
-  if (unsafe) return { ok: false, error: 'unsafe' };
-  if (entries > limits.maxEntries || total > limits.maxTotalBytes) return { ok: false, error: 'tooLarge' };
-
-  // 2. Extract and parse.
-  let files: Record<string, Uint8Array>;
+export function readProjectFile(bytes: Uint8Array, limits: ZipLimits = LIMITS): ReadResult {
+  const zip = safeUnzip(bytes, limits);
+  if (!zip.ok) return zip;
+  const files = zip.files;
   let raw: unknown;
   try {
-    files = unzipSync(bytes);
     raw = JSON.parse(strFromU8(files['manifest.json']));
   } catch {
     return { ok: false, error: 'corrupt' };

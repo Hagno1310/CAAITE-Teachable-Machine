@@ -41,6 +41,29 @@ export function ConfirmDialog({ open, title, body, confirmLabel, onConfirm, onCa
 
 export type DrawerSample = { id: string; thumb: string };
 
+/** FR-SMP-005: which files an import skipped, and why. */
+export function ImportReportDialog({ open, title, rows, onClose }: { open: boolean; title: string; rows: { name: string; reason: string }[]; onClose: () => void }) {
+  const { t } = useI18n();
+  const ref = useModal(open);
+  return (
+    <dialog ref={ref} onClose={onClose} aria-labelledby="report-title"
+      className="m-auto w-[min(560px,calc(100vw-16px))] max-h-[calc(100dvh-32px)] bg-graphite text-snow rounded-lg hairline shadow-panel p-0 open:motion-safe:animate-rise">
+      <div className="sticky top-0 flex items-center justify-between pl-6 pr-2 h-14 bg-graphite border-b-[length:var(--hairline)] border-[var(--line)]">
+        <h2 id="report-title" className="text-base font-[450] truncate">{title}</h2>
+        <IconButton label={t.importReport.close} onClick={onClose}><CloseIcon /></IconButton>
+      </div>
+      <ul className="p-2">
+        {rows.map((r, i) => (
+          <li key={i} className="grid gap-0.5 px-4 py-2.5 rounded-sm odd:bg-white/[0.02]">
+            <span className="text-snow break-all">{r.name}</span>
+            <span className="text-[13px] text-fog">{r.reason}</span>
+          </li>
+        ))}
+      </ul>
+    </dialog>
+  );
+}
+
 /** D2 (UI-SPEC §5): every sample of one class; right drawer on desktop, bottom sheet on mobile. */
 export function SamplesDrawer({ open, title, samples, onDelete, onClose, children }: {
   open: boolean; title: string; samples: DrawerSample[]; onDelete: (id: string) => void; onClose: () => void; children?: ReactNode;

@@ -4,12 +4,13 @@ import type { ClassDef } from '../core/project';
 import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
 import { CameraIcon, MoreIcon } from './icons';
-import { classColor, IMAGE_ACCEPT } from './imageInput';
+import { classColor, SAMPLE_ACCEPT } from './imageInput';
 import { WebcamCapture } from './WebcamCapture';
 
 const STRIP = 16; // enough to fill the widest card in one row
 
-export type ImportProgress = { done: number; total: number; skipped: number };
+export type SkipReason = 'unsupported' | 'undecodable' | 'nested' | 'packCorrupt' | 'packUnsafe' | 'packTooLarge';
+export type ImportProgress = { done: number; total: number; added: number; skipped: { name: string; reason: SkipReason }[] };
 
 export type ClassActions = {
   checkName: (input: string) => NameCheck;
@@ -18,6 +19,8 @@ export type ClassActions = {
   onClearAll: () => void;
   onDelete: () => void;
   onViewAll: () => void;
+  onDownloadPack: () => void;
+  onShowReport: () => void;
 };
 
 export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onToggleCapture, onCapture, onCameraLost, actions }: {
@@ -93,11 +96,16 @@ export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onTog
           className="min-h-11 px-4 rounded-pill bg-white/5 hover:bg-white/10 text-snow press disabled:opacity-40 disabled:pointer-events-none">
           {t.classCard.upload}
         </button>
-        <input ref={input} type="file" multiple accept={IMAGE_ACCEPT} hidden
+        <input ref={input} type="file" multiple accept={SAMPLE_ACCEPT} hidden
           onChange={(e) => { onFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
         <span role="status" aria-live="polite" className="text-fog">
           {busy && fmt(t.classCard.processing, { done: progress.done, total: progress.total })}
-          {!busy && !!progress?.skipped && <span className="text-coral">{fmt(t.classCard.skipped, { n: progress.skipped })}</span>}
+          {!busy && !!progress?.skipped.length && (
+            // The last import's skipped files stay reachable after its toast is gone (FR-SMP-005).
+            <button type="button" onClick={actions.onShowReport} className="min-h-11 text-chalk underline underline-offset-4 decoration-[var(--line)] hover:text-snow">
+              {fmt(t.importReport.skippedLink, { n: progress.skipped.length })}
+            </button>
+          )}
         </span>
       </div>
       {dragOver && <p className="absolute inset-0 grid place-items-center rounded-md bg-void/70 text-snow pointer-events-none">{t.classCard.dropHint}</p>}
@@ -180,6 +188,7 @@ function ClassMenu({ cls, disabled, actions }: { cls: ClassDef; disabled: boolea
       {open && (
         <ul role="menu" className="absolute right-0 top-full mt-1 z-20 min-w-[200px] py-1 bg-graphite rounded-md hairline shadow-panel motion-safe:animate-rise">
           {item(cls.enabled ? t.classCard.disable : t.classCard.enable, actions.onToggleEnabled)}
+          {item(t.classCard.downloadPack, actions.onDownloadPack, false, cls.samples.length === 0)}
           {item(t.classCard.clearAll, actions.onClearAll, true, cls.samples.length === 0)}
           {item(t.classCard.delete, actions.onDelete, true)}
         </ul>

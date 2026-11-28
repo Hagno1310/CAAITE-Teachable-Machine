@@ -29,7 +29,7 @@ test('an Image project trains on uploaded images and previews a file offline', a
   await expect(card1.getByRole('button', { name: 'Tải ảnh lên' })).toBeEnabled({ timeout: 60_000 }); // base model loaded
   await card1.locator('input[type=file]').setInputFiles([...red, notAnImage]);
   await expect(card1.getByText('6 mẫu')).toBeVisible({ timeout: 60_000 });
-  await expect(card1.getByText(/Đã bỏ qua 1 tệp/)).toBeVisible();
+  await expect(page.getByText('Đã thêm 6, bỏ qua 1.')).toBeVisible(); // FR-SMP-005 import report
   await card2.locator('input[type=file]').setInputFiles(blue);
   await expect(card2.getByText('6 mẫu')).toBeVisible({ timeout: 60_000 });
 

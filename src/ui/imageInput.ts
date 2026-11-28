@@ -2,6 +2,8 @@ import { centreSquare, INPUT_SIZE } from '../core/image';
 
 const ACCEPTED = /\.(png|jpe?g|bmp)$/i;
 export const IMAGE_ACCEPT = 'image/png,image/jpeg,image/bmp,.png,.jpg,.jpeg,.bmp';
+/** Class upload also takes sample packs (FR-SMP-006). */
+export const SAMPLE_ACCEPT = `${IMAGE_ACCEPT},.zip,application/zip`;
 
 /** FR-SMP-004: decode, centre-crop to a square and scale to 224px. null = not a supported/decodable image. */
 export async function imageFileToCanvas(file: File): Promise<HTMLCanvasElement | null> {

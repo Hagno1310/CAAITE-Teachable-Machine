@@ -15,17 +15,18 @@ import type { ProjectType } from '../core/projectTypes';
 import { effectiveBatchSize, trainingSampleCount } from '../core/settings';
 import { modelStatus, trainingErrorKind, trainingReadiness } from '../core/training';
 import { initBackend, switchToWasm, type Backend } from './backend';
-import { ClassCard, type ImportProgress } from './ClassCard';
+import { ClassCard, type ImportProgress, type SkipReason } from './ClassCard';
 import { ExportDialog } from './ExportDialog';
 import { FlowConnectors } from './FlowConnectors';
 import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
 import { BackIcon, PlusIcon } from './icons';
-import { ConfirmDialog, SamplesDrawer, UnsavedDialog } from './Modal';
+import { ConfirmDialog, ImportReportDialog, SamplesDrawer, UnsavedDialog } from './Modal';
+import { readSamplePack, writeSamplePack } from '../core/samplePack';
 import { imageFileToCanvas, thumbnail } from './imageInput';
 import { PreviewPanel, type ClassMeta } from './PreviewPanel';
 import { ProjectMenu } from './ProjectMenu';
-import { fromProjectFile, pickProject, toProjectFile, type OpenedProject } from './projectIO';
+import { dataUrlToBytes, fromProjectFile, pickProject, toProjectFile, type OpenedProject } from './projectIO';
 import { IconButton, TopBar } from './StartScreen';
 import { MAX_TOASTS, Toasts, type ToastState } from './Toast';
 import { TrainPanel, type TrainState } from './TrainPanel';
@@ -58,7 +59,9 @@ export function Workspace({ type, opened, onExit, onOpen }: {
   const [settings, setSettings] = useState<TrainingSettings>(opened?.file.settings ?? DEFAULT_SETTINGS[type]);
   const stopper = useRef<AbortController | null>(null);
   const embedder = useRef<Embedder | null>(null);
-  const [imports, setImports] = useState<Record<string, ImportProgress>>({});
+  const [importState, setImports] = useState<Record<string, ImportProgress>>({});
+  const imports = useRef(importState);
+  imports.current = importState;
   const [train, setTrain] = useState<TrainState>({ status: 'idle' });
   const [model, setModel] = useState<TrainedModel | null>(null);
   const modelRef = useRef<TrainedModel | null>(null);
@@ -72,6 +75,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
   const deletedClasses = useRef(new Set<string>()); // stops a running import into a class that was deleted
   const [confirmClear, setConfirmClear] = useState<string | null>(null); // class id
   const [drawerFor, setDrawerFor] = useState<string | null>(null); // class id
+  const [report, setReport] = useState<{ className: string; rows: { name: string; reason: SkipReason }[] } | null>(null);
   const mainRef = useRef<HTMLElement>(null);
 
   // Async work (imports, recording, training, preview) may finish after the user leaves the workspace.
@@ -168,24 +172,72 @@ export function Workspace({ type, opened, onExit, onOpen }: {
     if (alive.current) update((p) => ops.addSample(p, classId, { id: newId(), thumb: thumbnail(canvas), embedding }));
   }, [embedCanvas]);
 
-  async function addFiles(classId: string, files: File[]) {
-    if (!embedder.current || files.length === 0) return;
-    const progress: ImportProgress = { done: 0, total: files.length, skipped: 0 };
+  /** Sample packs are unpacked into their images; whatever is not taken is reported (FR-SMP-005/006). */
+  async function expandPacks(files: File[]): Promise<{ images: File[]; skipped: ImportProgress['skipped'] }> {
+    const images: File[] = [];
+    const skipped: ImportProgress['skipped'] = [];
+    for (const f of files) {
+      if (!/\.zip$/i.test(f.name) && f.type !== 'application/zip') { images.push(f); continue; }
+      let bytes: Uint8Array;
+      try { bytes = new Uint8Array(await f.arrayBuffer()); } catch { skipped.push({ name: f.name, reason: 'packCorrupt' }); continue; }
+      const r = readSamplePack(bytes);
+      if (!r.ok) { skipped.push({ name: f.name, reason: r.error === 'corrupt' ? 'packCorrupt' : r.error === 'unsafe' ? 'packUnsafe' : 'packTooLarge' }); continue; }
+      r.images.forEach((i) => images.push(new File([i.bytes as BlobPart], i.name, { type: i.type })));
+      r.skipped.forEach((s) => skipped.push({ name: `${f.name}/${s.name}`, reason: s.reason }));
+    }
+    return { images, skipped };
+  }
+
+  async function addFiles(classId: string, dropped: File[]) {
+    if (!embedder.current || dropped.length === 0) return;
+    // Busy from the first moment, so the card refuses a second import while packs are still being read.
+    setImports((s) => ({ ...s, [classId]: { done: 0, total: dropped.length, added: 0, skipped: [] } }));
+    const { images: files, skipped } = await expandPacks(dropped);
+    if (!alive.current || deletedClasses.current.has(classId)) return;
+    const progress: ImportProgress = { done: 0, total: files.length, added: 0, skipped };
     setImports((s) => ({ ...s, [classId]: { ...progress } }));
     for (const file of files) {
       if (!alive.current) return;
       if (deletedClasses.current.has(classId)) break;
-      try {
-        const canvas = await imageFileToCanvas(file);
-        if (!canvas) throw new Error('unsupported');
-        await addSample(classId, canvas);
-      } catch {
-        progress.skipped++; // undecodable file or a failed embedding: never leave the card stuck "processing"
+      const canvas = await imageFileToCanvas(file).catch(() => null);
+      if (!canvas) {
+        progress.skipped.push({ name: file.name, reason: /\.(png|jpe?g|bmp)$/i.test(file.name) ? 'undecodable' : 'unsupported' });
+      } else {
+        try {
+          await addSample(classId, canvas);
+          progress.added++;
+        } catch {
+          progress.skipped.push({ name: file.name, reason: 'undecodable' }); // never leave the card stuck "processing"
+        }
       }
       progress.done++;
       setImports((s) => ({ ...s, [classId]: { ...progress } }));
       await tf.nextFrame(); // one sample per frame keeps input responsive (NFR-PERF-003)
     }
+    // A class deleted mid-import: deleteClass already cleared its progress; writing it back would block Train.
+    if (!alive.current || deletedClasses.current.has(classId)) return;
+    setImports((s) => ({ ...s, [classId]: { ...progress } }));
+    // FR-SMP-005: the import report (also reachable from the card afterwards). Read `t` now: the language may
+    // have changed during a long import.
+    const tt = current.current.t;
+    const rows = progress.skipped;
+    pushToast({
+      message: fmt(tt.importReport.summary, { added: progress.added, skipped: rows.length }),
+      action: rows.length ? { label: tt.importReport.details, run: () => showReport(classId) } : undefined,
+    });
+  }
+
+  function showReport(classId: string) {
+    const rows = imports.current?.[classId]?.skipped ?? [];
+    setReport({ className: latestProject.current.classes.find((c) => c.id === classId)?.name ?? '', rows });
+  }
+
+  async function downloadPack(classId: string) {
+    const c = latestProject.current.classes.find((x) => x.id === classId);
+    if (!c || c.samples.length === 0) return;
+    const bytes = writeSamplePack(c.samples.map((s) => dataUrlToBytes(s.thumb)));
+    await saveFile(bytes, safeFileName(c.name, 'zip'), 'zip', t.classCard.packType).catch((e) =>
+      pushToast({ message: fmt(t.project.saveFailed, { message: e instanceof Error ? e.message : String(e) }) }));
   }
 
   // Webcam frames: a failed embedding drops that frame only.
@@ -351,7 +403,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
     if ('error' in r) pushToast({ message: r.error }); // FR-PRJ-006: the current project stays as it is
     else void leaveWith(() => onOpen(r.opened));
   }
-  const importing = Object.values(imports).some((p) => p.done < p.total);
+  const importing = Object.values(importState).some((p) => p.done < p.total);
   const classMeta: ClassMeta[] | null = model && !training
     // Every model output keeps a label: a class deleted after training keeps its trained name (and the model goes stale).
     ? model.classIds.map((id) => {
@@ -395,7 +447,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
           trained={!training && status === 'current'} />
         <div className="relative grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4 lg:py-6 lg:min-h-[calc(100dvh-48px)] lg:content-center">
           {project.classes.map((c) => (
-            <ClassCard key={c.id} cls={c} disabled={base !== 'ready' || training} progress={imports[c.id]} onFiles={(f) => addFiles(c.id, f)}
+            <ClassCard key={c.id} cls={c} disabled={base !== 'ready' || training} progress={importState[c.id]} onFiles={(f) => addFiles(c.id, f)}
               captureOpen={captureFor === c.id}
               onToggleCapture={() => setCaptureFor((id) => (id === c.id ? null : c.id))}
               onCapture={captureInto(c.id)}
@@ -407,6 +459,8 @@ export function Workspace({ type, opened, onExit, onOpen }: {
                 onClearAll: () => setConfirmClear(c.id),
                 onDelete: () => deleteClass(c.id),
                 onViewAll: () => setDrawerFor(c.id),
+                onDownloadPack: () => void downloadPack(c.id),
+                onShowReport: () => showReport(c.id),
               }} />
           ))}
           <button type="button" disabled={training} onClick={() => update((p) => ops.addClass(p, className))}
@@ -448,6 +502,9 @@ export function Workspace({ type, opened, onExit, onOpen }: {
         }}
         onDiscard={() => { const leave = pendingLeave; setPendingLeave(null); leave?.run(); }}
         onCancel={() => setPendingLeave(null)} />
+
+      <ImportReportDialog open={!!report} title={fmt(t.importReport.title, { name: report?.className ?? '' })}
+        rows={(report?.rows ?? []).map((r) => ({ name: r.name, reason: t.importReport[r.reason] }))} onClose={() => setReport(null)} />
 
       <ConfirmDialog open={!!confirmClear}
         title={fmt(t.classCard.confirmClearTitle, { n: project.classes.find((c) => c.id === confirmClear)?.samples.length ?? 0, name: project.classes.find((c) => c.id === confirmClear)?.name ?? '' })}
