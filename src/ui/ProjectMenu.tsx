@@ -40,9 +40,9 @@ export function ProjectMenu({ actions, disabled }: { actions: ProjectActions; di
   const item = (label: string, run: (() => void) | null, shortcut?: string) => (
     <li role="none">
       <button type="button" role="menuitem" disabled={!run || disabled} onClick={() => { setOpen(false); run?.(); }}
-        className="w-full min-h-11 px-4 flex items-center justify-between gap-6 text-left text-snow hover:bg-white/5 disabled:opacity-40">
+        className="w-full min-h-11 px-4 flex items-center justify-between gap-6 text-left text-fg hover:bg-tint/5 disabled:opacity-40">
         {label}
-        {shortcut && <kbd className="font-sans text-[12px] text-fog">{shortcut}</kbd>}
+        {shortcut && <kbd className="font-sans text-[12px] text-muted">{shortcut}</kbd>}
       </button>
     </li>
   );
@@ -50,11 +50,11 @@ export function ProjectMenu({ actions, disabled }: { actions: ProjectActions; di
   return (
     <div ref={root} className="relative">
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-2 min-h-11 px-3 rounded-pill text-fog hover:text-snow hover:bg-white/5 press">
+        className="inline-flex items-center gap-2 min-h-11 px-3 rounded-pill text-muted hover:text-fg hover:bg-tint/5 press">
         {t.project.menu} <MoreIcon className="size-4" />
       </button>
       {open && (
-        <ul role="menu" className="absolute right-0 top-full mt-1 z-30 min-w-[240px] py-1 bg-graphite rounded-md hairline shadow-panel motion-safe:animate-rise">
+        <ul role="menu" className="absolute right-0 top-full mt-1 z-30 min-w-[240px] py-1 bg-surface rounded-md hairline shadow-panel motion-safe:animate-rise">
           {item(t.project.new, actions.onNew, key('N'))}
           {item(t.project.open, actions.onOpen, key('O'))}
           {item(t.project.save, actions.onSave, key('S'))}

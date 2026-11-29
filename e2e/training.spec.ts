@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { pngs } from './helpers';
+import { pngs, shot } from './helpers';
 
 // Seam (4) of #6: training controls in the real UI.
 
@@ -56,7 +56,7 @@ test('settings, stop keeps the previous model, and the stale banner', async ({ p
   await expect(card1.getByText('5 mẫu')).toBeVisible({ timeout: 60_000 });
   await expect(train.getByText('Dữ liệu đã thay đổi sau lần huấn luyện cuối.')).toBeVisible();
   await expect(train.getByRole('button', { name: 'Huấn luyện lại' })).toBeVisible();
-  await page.screenshot({ path: 'test-results/screens/S1-train-stale-1440.png' });
+  await page.screenshot({ path: shot('S1-train-stale-1440.png') });
 });
 
 test('without WebGL2 the app says so once and trains on WASM (FR-DEV-003)', async ({ page }) => {

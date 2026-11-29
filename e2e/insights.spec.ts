@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectNoHScroll, pngs } from './helpers';
+import { expectNoHScroll, pngs, shot } from './helpers';
 
 // Seam (3) of #11: "Under the hood" after a real training run.
 test('under the hood shows the epoch curves, accuracy per class (N/A without test samples) and the confusion matrix', async ({ page }) => {
@@ -43,12 +43,12 @@ test('under the hood shows the epoch curves, accuracy per class (N/A without tes
   await expect(d1.locator('details').first().locator('tbody tr')).toHaveCount(12);
 
   await page.waitForTimeout(400);
-  await page.screenshot({ path: 'test-results/screens/D1-1440.png' });
+  await page.screenshot({ path: shot('D1-1440.png') });
   await d1.getByRole('img', { name: /Độ chính xác/ }).hover({ position: { x: 200, y: 60 } });
-  await page.screenshot({ path: 'test-results/screens/D1-hover-1440.png' });
+  await page.screenshot({ path: shot('D1-hover-1440.png') });
   await d1.getByTestId('confusion').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: 'test-results/screens/D1-confusion-1440.png' });
+  await page.screenshot({ path: shot('D1-confusion-1440.png') });
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHScroll(page, '@390');
-  await page.screenshot({ path: 'test-results/screens/D1-390.png' });
+  await page.screenshot({ path: shot('D1-390.png') });
 });

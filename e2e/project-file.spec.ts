@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { pngs } from './helpers';
+import { pngs, shot } from './helpers';
 
 // Seam (5) of #8. The File System Access pickers are native dialogs Playwright can't drive, so the tests take the
 // fallback path every non-Chromium platform uses: download to save, file input to open.
@@ -74,13 +74,13 @@ test('leaving with unsaved changes asks Save / Don’t save / Cancel; a damaged 
   // Opening a damaged file from the project menu: error, current project untouched.
   await page.getByRole('button', { name: 'Dự án', exact: true }).click();
   await page.waitForTimeout(400);
-  await page.screenshot({ path: 'test-results/screens/S1-project-menu-1280.png' });
+  await page.screenshot({ path: shot('S1-project-menu-1280.png') });
   await page.getByRole('menuitem', { name: /Mở dự án/ }).click();
   const unsaved = page.getByRole('dialog', { name: /Lưu thay đổi/ });
   await page.waitForTimeout(400);
-  await page.screenshot({ path: 'test-results/screens/M2-unsaved-1280.png' });
+  await page.screenshot({ path: shot('M2-unsaved-1280.png') });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: 'test-results/screens/M2-unsaved-390.png' });
+  await page.screenshot({ path: shot('M2-unsaved-390.png') });
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(unsaved.getByRole('button', { name: 'Lưu', exact: true })).toBeFocused(); // Save is the default
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), unsaved.getByRole('button', { name: 'Không lưu' }).click()]);

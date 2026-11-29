@@ -23,32 +23,32 @@ export function PreviewPanel({ classes, classify, cameraBusy, onExport }: {
   const hasModel = !!classes;
 
   return (
-    <section aria-labelledby="preview-title" data-flow="preview" className={`bg-graphite rounded-md hairline shadow-panel p-4 sm:p-5`}>
+    <section aria-labelledby="preview-title" data-flow="preview" className={`bg-surface rounded-md hairline shadow-panel p-4 sm:p-5`}>
       <div className="flex items-center gap-3 min-h-11">
         <h2 id="preview-title" className="text-base font-[450]">{t.preview.title}</h2>
         {hasModel && (
-          <button type="button" onClick={onExport} className="max-md:hidden ml-auto min-h-11 px-4 rounded-pill bg-bone text-ink press">{t.export.open}</button>
+          <button type="button" onClick={onExport} className="max-md:hidden ml-auto min-h-11 px-4 rounded-pill bg-cta text-on-cta press">{t.export.open}</button>
         )}
       </div>
       {!hasModel ? (
-        <p className="mt-3 text-fog leading-[1.45]">{t.preview.noModel}</p>
+        <p className="mt-3 text-muted leading-[1.45]">{t.preview.noModel}</p>
       ) : (
         <>
-          <div role="radiogroup" aria-label={t.preview.source} className="mt-4 inline-grid grid-cols-2 gap-1 p-1 rounded-pill bg-charcoal">
+          <div role="radiogroup" aria-label={t.preview.source} className="mt-4 inline-grid grid-cols-2 gap-1 p-1 rounded-pill bg-raised">
             {(['webcam', 'file'] as const).map((s) => (
               <button key={s} type="button" role="radio" aria-checked={source === s} onClick={() => setSource(s)}
-                className={`min-h-11 px-4 rounded-[7px] transition-colors duration-[var(--dur-fast)] ${source === s ? 'bg-bone text-ink' : 'text-fog hover:text-snow'}`}>
+                className={`min-h-11 px-4 rounded-[7px] transition-colors duration-[var(--dur-fast)] ${source === s ? 'bg-cta text-on-cta' : 'text-muted hover:text-fg'}`}>
                 {s === 'webcam' ? t.preview.sourceWebcam : t.preview.sourceFile}
               </button>
             ))}
           </div>
           {source === 'webcam'
             ? cameraBusy
-              ? <p className="mt-4 text-fog leading-[1.45]">{t.preview.cameraInCapture}</p>
+              ? <p className="mt-4 text-muted leading-[1.45]">{t.preview.cameraInCapture}</p>
               : <WebcamPreview classes={classes} classify={classify} on={cameraOn} onToggle={() => setCameraOn((v) => !v)} />
             : <FilePreview classes={classes} classify={classify} />}
           {/* Phones: at the end of the panel, in the flow: a pinned button covered the results (UI-SPEC §4.7). */}
-          <button type="button" onClick={onExport} className="md:hidden mt-5 w-full min-h-12 rounded-pill bg-bone text-ink press">{t.export.open}</button>
+          <button type="button" onClick={onExport} className="md:hidden mt-5 w-full min-h-12 rounded-pill bg-cta text-on-cta press">{t.export.open}</button>
         </>
       )}
     </section>
@@ -94,10 +94,10 @@ function WebcamPreview({ classes, classify, on, onToggle }: { classes: ClassMeta
   return (
     <div className="mt-4">
       <button type="button" onClick={onToggle} aria-pressed={on}
-        className="mb-3 min-h-11 px-4 rounded-pill bg-white/5 hover:bg-white/10 press">
+        className="mb-3 min-h-11 px-4 rounded-pill bg-tint/5 hover:bg-tint/10 press">
         {on ? t.preview.cameraOff : t.preview.cameraOn}
       </button>
-      {on ? <CameraView cam={cam} flip={flip} onFlip={() => setFlip((f) => !f)} /> : <p className="text-fog">{t.preview.cameraIsOff}</p>}
+      {on ? <CameraView cam={cam} flip={flip} onFlip={() => setFlip((f) => !f)} /> : <p className="text-muted">{t.preview.cameraIsOff}</p>}
       {live && shown.length === classes.length && <Bars classes={classes} values={shown} />}
     </div>
   );
@@ -122,15 +122,15 @@ function FilePreview({ classes, classify }: { classes: ClassMeta[]; classify: (f
   return (
     <>
       <button type="button" disabled={state.busy} onClick={() => input.current?.click()}
-        className="mt-4 min-h-11 px-4 rounded-pill bg-white/5 hover:bg-white/10 press disabled:opacity-40">
+        className="mt-4 min-h-11 px-4 rounded-pill bg-tint/5 hover:bg-tint/10 press disabled:opacity-40">
         {t.preview.chooseFile}
       </button>
       <input ref={input} type="file" accept={IMAGE_ACCEPT} hidden
         onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />
-      {state.error && <p role="alert" className="mt-3 text-coral">{t.preview.badFile}</p>}
+      {state.error && <p role="alert" className="mt-3 text-danger">{t.preview.badFile}</p>}
       {state.image && state.values?.length === classes.length && (
         <div className="mt-4 flex flex-wrap gap-4 items-start">
-          <img src={state.image} alt={t.preview.inputAlt} width={112} height={112} className="size-28 rounded-sm object-cover bg-charcoal" />
+          <img src={state.image} alt={t.preview.inputAlt} width={112} height={112} className="size-28 rounded-sm object-cover bg-raised" />
           <div className="flex-1 min-w-[220px]"><Bars classes={classes} values={state.values} /></div>
         </div>
       )}
@@ -142,7 +142,7 @@ function Bars({ classes, values }: { classes: ClassMeta[]; values: number[] }) {
   const { t } = useI18n();
   return (
     <div className="mt-3">
-      <h3 className="text-fog text-[13px] mb-2">{t.preview.output}</h3>
+      <h3 className="text-muted text-[13px] mb-2">{t.preview.output}</h3>
       <ul className="space-y-2">
         {classes.map((c, i) => {
           const v = Math.min(1, Math.max(0, values[i]));
@@ -152,10 +152,10 @@ function Bars({ classes, values }: { classes: ClassMeta[]; values: number[] }) {
                 <span className="size-2 rounded-full shrink-0" style={{ background: classColor(c.color) }} aria-hidden="true" />
                 <span className="truncate">{c.name}</span>
               </span>
-              <span className="h-2 rounded-pill bg-charcoal overflow-hidden" aria-hidden="true">
+              <span className="h-2 rounded-pill bg-raised overflow-hidden" aria-hidden="true">
                 <span className="block h-full origin-left" style={{ background: classColor(c.color), transform: `scaleX(${v})` }} />
               </span>
-              <span className="text-right tabular-nums text-chalk">{Math.round(v * 100)}%</span>
+              <span className="text-right tabular-nums text-soft">{Math.round(v * 100)}%</span>
             </li>
           );
         })}

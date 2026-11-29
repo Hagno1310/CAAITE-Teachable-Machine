@@ -461,18 +461,18 @@ export function Workspace({ type, opened, onExit, onOpen }: {
           onExport: classMeta ? () => setExportOpen(true) : null,
         }} />} />
       {opening && (
-        <div role="status" className="absolute inset-x-0 top-12 bottom-0 z-20 grid place-items-center bg-void/85">
+        <div role="status" className="absolute inset-x-0 top-12 bottom-0 z-20 grid place-items-center bg-canvas/85">
           <div className="w-[min(360px,calc(100vw-32px))] text-center">
-            <p className="text-chalk">{fmt(t.project.opening, { done: opening.done, total: opening.total || '…' })}</p>
-            <div className="mt-3 h-1 rounded-full bg-charcoal overflow-hidden" aria-hidden="true">
-              <div className="h-full bg-signal-blue origin-left transition-transform duration-[var(--dur-base)]" style={{ transform: `scaleX(${opening.total ? opening.done / opening.total : 0})` }} />
+            <p className="text-soft">{fmt(t.project.opening, { done: opening.done, total: opening.total || '…' })}</p>
+            <div className="mt-3 h-1 rounded-full bg-raised overflow-hidden" aria-hidden="true">
+              <div className="h-full bg-accent origin-left transition-transform duration-[var(--dur-base)]" style={{ transform: `scaleX(${opening.total ? opening.done / opening.total : 0})` }} />
             </div>
           </div>
         </div>
       )}
       {base !== 'ready' && (
         // Overlaid under the top bar: in the flow it would push the viewport-height columns into a page scroll.
-        <p role="status" className={`absolute top-12 inset-x-0 z-10 px-4 sm:px-6 py-2 bg-void/90 text-[13px] ${base === 'error' ? 'text-coral' : 'text-fog'}`}>
+        <p role="status" className={`absolute top-12 inset-x-0 z-10 px-4 sm:px-6 py-2 bg-canvas/90 text-[13px] ${base === 'error' ? 'text-danger' : 'text-muted'}`}>
           {base === 'error' ? t.workspace.baseFailed : t.workspace.loadingBase}
         </p>
       )}
@@ -504,10 +504,10 @@ export function Workspace({ type, opened, onExit, onOpen }: {
               }} />
           ))}
           <button type="button" disabled={training} onClick={() => update((p) => ops.addClass(p, className))}
-            className="flex items-center justify-center gap-2 min-h-14 rounded-md border border-dashed border-[var(--line)] text-fog hover:text-snow hover:bg-white/5 press disabled:opacity-40">
+            className="flex items-center justify-center gap-2 min-h-14 rounded-md border border-dashed border-[var(--line)] text-muted hover:text-fg hover:bg-tint/5 press disabled:opacity-40">
             <PlusIcon className="size-4" /> {t.classCard.addClass}
           </button>
-          {ops.tooManyClasses(project) && <p role="status" className="text-[13px] text-chalk pl-3 border-l-2 border-signal-blue">{t.classCard.tooMany}</p>}
+          {ops.tooManyClasses(project) && <p role="status" className="text-[13px] text-soft pl-3 border-l-2 border-accent">{t.classCard.tooMany}</p>}
           <NextStep label={t.stepper.nextTrain} onClick={() => goTo(2)} />
         </div>
         <div data-flow-scroll className={`relative md:max-lg:col-start-2 lg:sticky lg:top-12 lg:h-[calc(100dvh-48px)] lg:flex lg:flex-col lg:overflow-y-auto lg:py-6 lg:px-8 lg:-mx-8 ${shown(2)}`}>
@@ -587,7 +587,7 @@ function ProjectName({ name, dirty, disabled, onRename }: { name: string; dirty:
   if (draft === null) {
     return (
       <button type="button" disabled={disabled} onClick={() => { cancelled.current = false; setDraft(name); }} title={t.project.rename}
-        className="max-w-full min-h-11 px-1 -mx-1 rounded-xs text-left truncate hover:bg-white/5 disabled:hover:bg-transparent">
+        className="max-w-full min-h-11 px-1 -mx-1 rounded-xs text-left truncate hover:bg-tint/5 disabled:hover:bg-transparent">
         {dirty ? `${name} •` : name}
       </button>
     );
@@ -598,6 +598,6 @@ function ProjectName({ name, dirty, disabled, onRename }: { name: string; dirty:
         if (e.key === 'Enter') commit();
         if (e.key === 'Escape') { e.stopPropagation(); cancelled.current = true; setDraft(null); }
       }}
-      className="w-full min-h-11 px-2 rounded-xs bg-charcoal outline-none ring-[1.5px] ring-ring-blue/60" />
+      className="w-full min-h-11 px-2 rounded-xs bg-raised outline-none ring-[1.5px] ring-ring/60" />
   );
 }

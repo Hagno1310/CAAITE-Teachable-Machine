@@ -95,17 +95,17 @@ export function WebcamCapture({ disabled, onCapture, onLost, onRotated, wide = f
             onKeyDown={(e) => onKey(e, true)} onKeyUp={(e) => onKey(e, false)}
             aria-pressed={rec.phase === 'recording'}
             className={`mt-3 w-full min-h-11 px-5 rounded-pill press select-none touch-none disabled:opacity-40
-              ${rec.phase === 'recording' ? 'bg-coral/15 text-coral' : 'bg-bone text-ink'}`}>
+              ${rec.phase === 'recording' ? 'bg-danger/15 text-danger' : 'bg-cta text-on-cta'}`}>
             {label}
           </button>
 
           <button type="button" onClick={() => setShowSettings((s) => !s)} aria-expanded={showSettings}
-            className="mt-2 inline-flex items-center gap-2 min-h-11 px-2 text-fog hover:text-snow"><SettingsIcon className="size-4" /> {t.webcam.settings}</button>
+            className="mt-2 inline-flex items-center gap-2 min-h-11 px-2 text-muted hover:text-fg"><SettingsIcon className="size-4" /> {t.webcam.settings}</button>
           {showSettings && (
-            <div className="mt-1 grid grid-cols-2 gap-3 p-3 rounded-sm bg-charcoal motion-safe:animate-rise">
+            <div className="mt-1 grid grid-cols-2 gap-3 p-3 rounded-sm bg-raised motion-safe:animate-rise">
               <NumberField label={t.webcam.fps} value={settings.fps} min={1} max={30} onChange={(fps) => setSettings((s) => ({ ...s, fps }))} />
               <label className="col-span-2 flex items-center gap-3 min-h-11 cursor-pointer">
-                <input type="checkbox" checked={settings.holdToRecord} className="size-5 accent-signal-blue"
+                <input type="checkbox" checked={settings.holdToRecord} className="size-5 accent-accent"
                   onChange={(e) => setSettings((s) => ({ ...s, holdToRecord: e.target.checked }))} />
                 {t.webcam.holdMode}
               </label>
@@ -125,11 +125,11 @@ export function WebcamCapture({ disabled, onCapture, onLost, onRotated, wide = f
 
 function NumberField({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
   return (
-    <label className="grid gap-1 text-[13px] text-fog">
+    <label className="grid gap-1 text-[13px] text-muted">
       {label}
       <input type="number" inputMode="numeric" value={value} min={min} max={max}
         onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n))); }}
-        className="min-h-11 px-3 rounded-xs bg-graphite hairline text-snow text-sm tabular-nums" />
+        className="min-h-11 px-3 rounded-xs bg-surface hairline text-fg text-sm tabular-nums" />
     </label>
   );
 }

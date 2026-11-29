@@ -78,16 +78,16 @@ export function FlowConnectors({ container, classes, training, trained }: {
         return (
           <g key={id} className={training && c.enabled ? 'motion-safe:animate-[flow-pulse_1.2s_ease-in-out_infinite]' : undefined}
             style={training ? { animationDelay: `${(phase.get(id) ?? 0) * 120}ms` } : undefined} opacity={c.enabled ? 1 : 0.35}>
-            <path d={curve(from, geo.train.in)} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth={1.5} strokeDasharray={c.enabled ? undefined : '4 4'} />
+            <path d={curve(from, geo.train.in)} fill="none" stroke="color-mix(in srgb, var(--color-tint) 16%, transparent)" strokeWidth={1.5} strokeDasharray={c.enabled ? undefined : '4 4'} />
             <circle cx={from.x} cy={from.y} r={3.5} fill={classColor(c.color)} />
           </g>
         );
       })}
-      <circle cx={geo.train.in.x} cy={geo.train.in.y} r={3.5} fill="var(--color-fog)" />
+      <circle cx={geo.train.in.x} cy={geo.train.in.y} r={3.5} fill="var(--color-muted)" />
       <path d={curve(geo.train.out, geo.preview)} fill="none" strokeWidth={1.5}
-        stroke={trained ? 'var(--color-signal-blue)' : 'rgba(255,255,255,0.16)'} className="transition-[stroke] duration-[var(--dur-slow)]" />
-      <circle cx={geo.train.out.x} cy={geo.train.out.y} r={3.5} fill={trained ? 'var(--color-signal-blue)' : 'var(--color-fog)'} />
-      <circle cx={geo.preview.x} cy={geo.preview.y} r={3.5} fill={trained ? 'var(--color-signal-blue)' : 'var(--color-fog)'} />
+        stroke={trained ? 'var(--color-accent)' : 'color-mix(in srgb, var(--color-tint) 16%, transparent)'} className="transition-[stroke] duration-[var(--dur-slow)]" />
+      <circle cx={geo.train.out.x} cy={geo.train.out.y} r={3.5} fill={trained ? 'var(--color-accent)' : 'var(--color-muted)'} />
+      <circle cx={geo.preview.x} cy={geo.preview.y} r={3.5} fill={trained ? 'var(--color-accent)' : 'var(--color-muted)'} />
     </svg>
   );
 }

@@ -1,4 +1,7 @@
-import type { Page } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
+
+/** Design-gate screenshot path, one folder per project (dark / light) so the themes do not overwrite each other. */
+export const shot = (name: string) => `test-results/screens/${test.info().project.name}/${name}`;
 
 /** Noisy solid-colour PNGs made in the page (no fixture files to keep in sync). */
 export async function pngs(page: Page, rgb: [number, number, number], count: number, prefix: string, size: [number, number] = [320, 240]) {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { pngs, expectNoHScroll } from './helpers';
+import { pngs, expectNoHScroll, shot } from './helpers';
 
 // Seam (6): upload → train → preview by file, fully offline with the bundled MobileNet.
 
@@ -51,6 +51,6 @@ test('an Image project trains on uploaded images and previews a file offline', a
   for (const width of [1440, 1024, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await expectNoHScroll(page, `no horizontal scroll @${width}`);
-    await page.screenshot({ path: `test-results/screens/S1-${width}.png`, fullPage: true });
+    await page.screenshot({ path: shot(`S1-${width}.png`), fullPage: true });
   }
 });

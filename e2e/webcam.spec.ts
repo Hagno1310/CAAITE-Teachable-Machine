@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { expectNoHScroll } from './helpers';
+import { expectNoHScroll, shot } from './helpers';
 
 // Seam (5): webcam capture and live preview with Chromium's fake camera (see playwright.config.ts).
 
@@ -61,7 +61,7 @@ test('records samples by holding the button (mouse and keyboard), trains, and pr
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await expectNoHScroll(page, `no horizontal scroll @${width}`);
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: `test-results/screens/S1-webcam-${width}.png`, fullPage: true });
+    await page.screenshot({ path: shot(`S1-webcam-${width}.png`), fullPage: true });
   }
   await page.setViewportSize({ width: 1280, height: 720 });
 

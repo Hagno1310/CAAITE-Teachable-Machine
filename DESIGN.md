@@ -1,7 +1,7 @@
 # Default — Style Reference
 > Mission control behind frosted glass — weight 400 headlines float over matte-black panels lit by thin blue ring-light accents.
 
-**Theme:** dark
+**Theme:** dark and light (Settings → Giao diện: Theo hệ thống / Sáng / Tối, default Theo hệ thống, #19)
 
 Source measurements are normalized; roles and recommendations are interpreted. Font summary lists are independent, not paired by position. HTML examples are reconstructions, not source components.
 
@@ -13,26 +13,57 @@ Applies the language below to an offline ML-training app for beginners: same cal
 
 ### Colour roles (overrides)
 
-| Role | Token | Use |
+Components use **semantic tokens only** (`bg-surface`, `text-muted`, `hover:bg-tint/5`…), never a raw colour or `white/…`.
+The source-reference names further down (Void, Graphite, Snow…) describe the Dark values of these roles.
+
+| Role | Token | Dark | Light | Use |
+|---|---|---|---|---|
+| Page background | `--color-canvas` | `#0b0c0e` | `#f5f5f6` | `body`, top bar (`/80` + blur), `theme-color` |
+| Surface | `--color-surface` | `#131416` | `#ffffff` | Cards, panels, dialogs, sheets |
+| Raised | `--color-raised` | `#1f1f21` | `#ececee` | Inputs, segmented controls, wells on a surface |
+| Strong line | `--color-edge` | `#3c3d3e` | `#b9b9be` | Scrollbars, chart axes |
+| Hairline | `--line` | white 8% | black 12% | `hairline` borders, dividers |
+| Overlay | `--color-tint` | white | black | Hover/pressed overlays: `tint/5`, `tint/10` |
+| Text | `--color-fg` | `#ffffff` | `#111113` | Primary text |
+| Text, body | `--color-soft` | `#cececf` | `#36373a` | Long-form and table text |
+| Text, secondary | `--color-subtle` / `--color-muted` | `#9d9e9f` / `#858687` | `#55565a` / `#5e5f63` | Labels, hints, icons |
+| Primary action | `--color-cta` + `--color-on-cta` | `#f2f2f2` + `#333333` | `#18181b` + `#ffffff` | Exactly one per panel: Train, Export, Keep recovering |
+| Active / focus | `--color-accent`, `--color-ring` | `#3b82f6`, `#93c5fd` | `#2563eb`, `#3b82f6` | Recording outline, progress, focus ring, selected tab, train series. Never large fills |
+| Accent as text | `--color-accent-soft` | `#60a5fa` | `#1d4ed8` | Links, informational highlights |
+| Success | `--color-success` | `#4ade80` | `#166534` | Training done ✓, step completed (text/outline; wash at 10%) |
+| Error / destructive | `--color-danger` | `#f87171` | `#c62828` | Error text, invalid outline, destructive label (on a ghost button, not a red fill) |
+| Test series (D1) | `--color-chart-test` | `#ea580c` | `#c2410c` | Dashed test curve |
+| Dialog backdrop | `--backdrop` | canvas 60% | `#111113` 35% | `dialog::backdrop` |
+
+**Contrast** (checked by `src/ui/theme.test.ts` for both themes): every text token ≥ 4.5:1 on canvas, surface and raised;
+`on-cta` on `cta` ≥ 4.5:1; accent, chart and class colours ≥ 3:1 on the surface; confusion-matrix cells keep the
+accent at 15–80% so `fg`/`soft` text stays ≥ 4.5:1.
+
+**Known limits:** hairlines (`--line`) and filled inputs (`raised` on `surface`) are below 3:1 in both themes; they
+are separators/fills next to a visible label, not the only cue. Before the app runs at all, the OS decides: the Android
+splash screen and the very first Electron launch (no saved choice yet) use the OS theme.
+
+**Switching:** `public/theme-boot.js` sets `<html data-theme>` before the first paint (stored choice, else the OS);
+`src/ui/theme.ts` follows Settings and, on "Theo hệ thống", OS changes live, and passes the choice to the native shell,
+which saves it and applies it to its own chrome from the next launch on:
+- Electron: `electron/preload.cjs` exposes only `ctmNative.setTheme(pref)`; main validates it, sets
+  `nativeTheme.themeSource` (title bar, window background) and keeps it in `userData/theme.json`.
+- Android: the `Theme` plugin (`scripts/patch-android.mjs`) keeps it in SharedPreferences; `MainActivity` applies it in
+  `onCreate` (window and WebView background, status- and navigation-bar icons) before the page paints.
+
+**Class palette** (data identity, not status; cycles, 9th+ class reuses with 70% lightness). Light uses the 600–700
+shades so every class stays ≥ 3:1 on white and the eight stay apart:
+
+| Token | Dark | Light |
 |---|---|---|
-| Active / in progress / focus | `--color-signal-blue`, `--color-ring-blue` | Recording outline, training progress, focus ring, selected tab. Never large fills |
-| Success | `--color-mint` (text/outline), `--color-fern` @ 10% (wash) | Training done ✓, step completed |
-| Error / destructive | `--color-coral` | Error text, invalid input outline, destructive action label (on ghost button, not red fill) |
-| Primary action | `--color-bone` on `--color-ink` text | Exactly one per panel: Train, Export, Keep recovering |
-| Body text secondary | `--color-fog` or `--color-chalk` | **Never `--color-steel` for text below 18px** — 4.1:1 on Void fails WCAG AA |
-
-**Class palette** (data identity, not status; cycles, 9th+ class reuses with 70% lightness):
-
-| Token | Value |
-|---|---|
-| `--class-1` | `#22d3ee` cyan |
-| `--class-2` | `#a78bfa` violet |
-| `--class-3` | `#fbbf24` amber |
-| `--class-4` | `#f472b6` pink |
-| `--class-5` | `#fb923c` orange |
-| `--class-6` | `#a3e635` lime |
-| `--class-7` | `#7dd3fc` sky |
-| `--class-8` | `#fda4af` rose |
+| `--color-class-1` | `#22d3ee` cyan | `#0891b2` |
+| `--color-class-2` | `#a78bfa` violet | `#7c3aed` |
+| `--color-class-3` | `#fbbf24` amber | `#a16207` |
+| `--color-class-4` | `#f472b6` pink | `#db2777` |
+| `--color-class-5` | `#fb923c` orange | `#ea580c` |
+| `--color-class-6` | `#a3e635` lime | `#4d7c0f` |
+| `--color-class-7` | `#7dd3fc` sky | `#0369a1` |
+| `--color-class-8` | `#fda4af` rose | `#e11d48` |
 
 Confidence is always shown as a number next to its bar, never by colour alone (NFR-A11Y-005).
 

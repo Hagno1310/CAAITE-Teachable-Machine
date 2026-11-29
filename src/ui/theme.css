@@ -5,23 +5,23 @@
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
 
-  --color-void: #0b0c0e;
-  --color-graphite: #131416;
-  --color-charcoal: #1f1f21;
-  --color-smoke: #3c3d3e;
-  --color-fog: #858687;
-  --color-ash: #9d9e9f;
-  --color-chalk: #cececf;
-  --color-snow: #ffffff;
-  --color-bone: #f2f2f2;
-  --color-ink: #333333;
-  --color-signal-blue: #3b82f6;
-  --color-arc-blue: #60a5fa;
-  --color-ring-blue: #93c5fd;
-  --color-mint: #4ade80;
-  --color-fern: #22c55e;
-  --color-coral: #f87171;
-
+  /* Semantic colour roles (DESIGN.md §2). Values are the Dark theme; :root[data-theme='light'] below swaps them. */
+  --color-canvas: #0b0c0e;      /* page background */
+  --color-surface: #131416;     /* cards, panels, dialogs */
+  --color-raised: #1f1f21;      /* controls and wells on a surface */
+  --color-edge: #3c3d3e;        /* strong lines: scrollbars, chart axes */
+  --color-muted: #858687;       /* secondary text, icons */
+  --color-subtle: #9d9e9f;      /* tertiary text */
+  --color-soft: #cececf;        /* body text one step below fg */
+  --color-fg: #ffffff;          /* primary text */
+  --color-cta: #f2f2f2;         /* primary button fill */
+  --color-on-cta: #333333;      /* text on cta */
+  --color-tint: #ffffff;        /* hover/pressed overlays: tint/5, tint/10 */
+  --color-accent: #3b82f6;      /* brand accent: active states, links, train series */
+  --color-accent-soft: #60a5fa; /* accent as text */
+  --color-ring: #93c5fd;        /* focus rings */
+  --color-success: #4ade80;
+  --color-danger: #f87171;
 
   --radius-xs: 5.26px;
   --radius-sm: 8.77px;
@@ -54,6 +54,43 @@
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --hairline: 1px;
   --line: rgba(255, 255, 255, 0.08);
+  --backdrop: rgb(11 12 14 / 0.6);
+}
+
+/* Light theme (#19). data-theme is set before first paint by public/theme-boot.js and by Settings (src/ui/theme.ts).
+   Contrast pairs are checked in src/ui/theme.test.ts (text >= 4.5:1, UI parts >= 3:1). */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-canvas: #f5f5f6;
+  --color-surface: #ffffff;
+  --color-raised: #ececee;
+  --color-edge: #b9b9be;
+  --color-muted: #5e5f63;
+  --color-subtle: #55565a;
+  --color-soft: #36373a;
+  --color-fg: #111113;
+  --color-cta: #18181b;
+  --color-on-cta: #ffffff;
+  --color-tint: #000000;
+  --color-accent: #2563eb;
+  --color-accent-soft: #1d4ed8;
+  --color-ring: #3b82f6;
+  --color-success: #166534;
+  --color-danger: #c62828;
+  --color-chart-test: #c2410c;
+  --color-class-1: #0891b2;
+  --color-class-2: #7c3aed;
+  --color-class-3: #a16207;
+  --color-class-4: #db2777;
+  --color-class-5: #ea580c;
+  --color-class-6: #4d7c0f;
+  --color-class-7: #0369a1;
+  --color-class-8: #e11d48;
+  --line: rgba(0, 0, 0, 0.12);
+  --backdrop: rgb(17 17 19 / 0.35);
+  --shadow-ring: 0 0 0 1.5px rgba(37, 99, 235, 0.3);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 12px 32px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 8px 24px rgba(0, 0, 0, 0.07), 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 @media (min-resolution: 2dppx) {
   :root { --hairline: 0.5px; }
@@ -69,8 +106,8 @@
      as under Android's navigation bar: keep room for it at the end of the overflow. */
   #root::after { content: ''; display: block; height: env(safe-area-inset-bottom); }
   body {
-    background: var(--color-void);
-    color: var(--color-snow);
+    background: var(--color-canvas);
+    color: var(--color-fg);
     font-family: var(--font-sans);
     font-feature-settings: 'ss01' on, 'ss03' on;
     font-size: 14px;
@@ -78,10 +115,10 @@
     -webkit-font-smoothing: antialiased;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
-  :focus-visible { outline: 2px solid var(--color-ring-blue); outline-offset: 2px; }
-  ::selection { background: rgb(59 130 246 / 0.35); color: var(--color-snow); }
-  html { scrollbar-color: var(--color-smoke) transparent; caret-color: var(--color-signal-blue); }
-  dialog::backdrop { background: rgb(11 12 14 / 0.6); }
+  :focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+  ::selection { background: color-mix(in srgb, var(--color-accent) 35%, transparent); color: var(--color-fg); }
+  html { scrollbar-color: var(--color-edge) transparent; caret-color: var(--color-accent); }
+  dialog::backdrop { background: var(--backdrop); }
   @media (min-width: 1024px) {
     dialog::backdrop { backdrop-filter: blur(6px); }
   }
@@ -105,8 +142,8 @@
   --color-class-6: #a3e635;
   --color-class-7: #7dd3fc;
   --color-class-8: #fda4af;
-  /* Chart series (D1), validated with the dataviz palette validator on #131416 together with signal-blue. */
-  --color-ember: #ea580c;
+  /* Chart series (D1): test = chart-test, train = accent; light values in the light block. */
+  --color-chart-test: #ea580c;
 }
 
 @theme {

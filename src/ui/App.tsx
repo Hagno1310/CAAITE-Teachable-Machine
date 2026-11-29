@@ -9,6 +9,7 @@ import { RecoveryDialog } from './Modal';
 import type { OpenedProject } from './projectIO';
 import { SettingsDialog } from './SettingsDialog';
 import { StartScreen } from './StartScreen';
+import { useThemePreference } from './theme';
 import { Workspace } from './Workspace';
 
 type Screen = { kind: 'start' } | { kind: 'workspace'; type: ProjectType; opened?: OpenedProject; key: number };
@@ -17,6 +18,7 @@ export function App() {
   const { t } = useI18n();
   const [screen, setScreen] = useState<Screen>({ kind: 'start' });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [theme, setTheme] = useThemePreference(); // app-wide: also follows the OS while on "system" (#19)
   const [recovery, setRecovery] = useState<{ key: string; record: AutosaveRecord; file: ProjectFile | null } | null>(null);
   // A new key remounts the workspace, so opening a file always starts from a clean state.
   const openWorkspace = (type: ProjectType, opened?: OpenedProject) => setScreen({ kind: 'workspace', type, opened, key: Date.now() });
@@ -58,7 +60,7 @@ export function App() {
         ? <Workspace key={screen.key} type={screen.type} opened={screen.opened}
             onExit={() => setScreen({ kind: 'start' })} onOpen={(o) => openWorkspace(o.file.projectType, o)} />
         : <StartScreen onCreate={(type) => openWorkspace(type)} onOpen={(o) => openWorkspace(o.file.projectType, o)} onOpenSettings={() => setSettingsOpen(true)} />}
-      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} theme={theme} setTheme={setTheme} />
       {recovery && (
         <RecoveryDialog open name={recovery.record.name} savedAt={recovery.record.savedAt} classes={recovery.record.classes}
           samples={recovery.record.samples} broken={!recovery.file}

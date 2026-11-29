@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { readFileSync } from 'node:fs';
-import { pngs, expectNoHScroll } from './helpers';
+import { pngs, expectNoHScroll, shot } from './helpers';
 
 // Seam (2) of #7 / FR-EXP-002: the exported package must load in the OFFICIAL @teachablemachine/image library
 // (0.8.5 on tfjs 1.3.1, installed in compat/) and predict what the app predicts.
@@ -88,8 +88,8 @@ test('the exported TF.js package runs in @teachablemachine/image and agrees with
   });
 
   await dialog.page().bringToFront();
-  await page.screenshot({ path: 'test-results/screens/M3-1280.png' });
+  await page.screenshot({ path: shot('M3-1280.png') });
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHScroll(page, 'no horizontal scroll @390');
-  await page.screenshot({ path: 'test-results/screens/M3-390.png' });
+  await page.screenshot({ path: shot('M3-390.png') });
 });

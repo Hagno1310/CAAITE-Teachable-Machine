@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
 import { readFileSync } from 'node:fs';
-import { pngs } from './helpers';
+import { pngs, shot } from './helpers';
 
 // Seam (3) of #10: sample packs through the real UI (download fallback, as in project-file.spec).
 test.beforeEach(async ({ page }) => {
@@ -45,7 +45,7 @@ test('a class’s sample pack downloads and imports into another class; a mixed 
   await expect(report).toContainText('Không phải ảnh PNG, JPG hoặc BMP');
   await expect(report).toContainText('mixed.zip/extra/c.png');
   await expect(report).toContainText('Nằm trong thư mục con của gói');
-  await page.screenshot({ path: 'test-results/screens/M-import-report-1280.png' });
+  await page.screenshot({ path: shot('M-import-report-1280.png') });
   await page.keyboard.press('Escape');
   await expect(report).toBeHidden();
   // The report stays reachable from the card after the toast is gone.

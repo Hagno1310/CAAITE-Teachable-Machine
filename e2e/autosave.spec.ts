@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { pngs } from './helpers';
+import { pngs, shot } from './helpers';
 
 // Seam (3) of #9. A page reload drops all in-memory state the way a crash/kill does; IndexedDB survives both.
 test.beforeEach(async ({ page }) => {
@@ -33,7 +33,7 @@ test('after a crash the unsaved project is offered and fully recovered (FR-REC-0
   await expect(dialog).toContainText('Tìm thấy “Dự án chưa đặt tên” chưa lưu từ');
   await expect(dialog).toContainText('3 lớp, 2 mẫu');
   await expect(dialog.getByRole('button', { name: 'Khôi phục' })).toBeFocused();
-  await page.screenshot({ path: 'test-results/screens/M1-recover-1280.png' });
+  await page.screenshot({ path: shot('M1-recover-1280.png') });
   await dialog.getByRole('button', { name: 'Khôi phục' }).click();
   await expect(page.getByRole('region', { name: 'Lớp 1' }).getByText('2 mẫu')).toBeVisible({ timeout: 90_000 });
   await expect(page.getByRole('region', { name: 'Lớp 3' })).toBeVisible();

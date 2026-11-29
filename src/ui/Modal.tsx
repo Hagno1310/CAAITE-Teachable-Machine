@@ -28,12 +28,12 @@ export function ConfirmDialog({ open, title, body, confirmLabel, onConfirm, onCa
   const ref = useModal(open);
   return (
     <dialog ref={ref} onClose={onCancel} aria-labelledby="confirm-title" aria-describedby="confirm-body"
-      className="m-auto w-[min(420px,calc(100vw-32px))] bg-graphite text-snow rounded-lg hairline shadow-panel p-6 open:motion-safe:animate-rise">
+      className="m-auto w-[min(420px,calc(100vw-32px))] bg-surface text-fg rounded-lg hairline shadow-panel p-6 open:motion-safe:animate-rise">
       <h2 id="confirm-title" className="text-subheading font-normal leading-[1.35]">{title}</h2>
-      <p id="confirm-body" className="mt-2 text-chalk">{body}</p>
+      <p id="confirm-body" className="mt-2 text-soft">{body}</p>
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <button type="button" data-autofocus onClick={onCancel} className="min-h-11 px-5 rounded-pill bg-bone text-ink press">{t.classCard.cancel}</button>
-        <button type="button" onClick={onConfirm} className="min-h-11 px-5 rounded-pill bg-white/5 hover:bg-white/10 text-coral press">{confirmLabel}</button>
+        <button type="button" data-autofocus onClick={onCancel} className="min-h-11 px-5 rounded-pill bg-cta text-on-cta press">{t.classCard.cancel}</button>
+        <button type="button" onClick={onConfirm} className="min-h-11 px-5 rounded-pill bg-tint/5 hover:bg-tint/10 text-danger press">{confirmLabel}</button>
       </div>
     </dialog>
   );
@@ -47,16 +47,16 @@ export function ImportReportDialog({ open, title, rows, onClose }: { open: boole
   const ref = useModal(open);
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="report-title"
-      className="m-auto w-[min(560px,calc(100vw-16px))] max-h-[calc(100dvh-32px)] bg-graphite text-snow rounded-lg hairline shadow-panel p-0 open:motion-safe:animate-rise">
-      <div className="sticky top-0 flex items-center justify-between pl-6 pr-2 h-14 bg-graphite border-b-[length:var(--hairline)] border-[var(--line)]">
+      className="m-auto w-[min(560px,calc(100vw-16px))] max-h-[calc(100dvh-32px)] bg-surface text-fg rounded-lg hairline shadow-panel p-0 open:motion-safe:animate-rise">
+      <div className="sticky top-0 flex items-center justify-between pl-6 pr-2 h-14 bg-surface border-b-[length:var(--hairline)] border-[var(--line)]">
         <h2 id="report-title" className="text-base font-[450] truncate">{title}</h2>
         <IconButton label={t.importReport.close} onClick={onClose}><CloseIcon /></IconButton>
       </div>
       <ul className="p-2">
         {rows.map((r, i) => (
-          <li key={i} className="grid gap-0.5 px-4 py-2.5 rounded-sm odd:bg-white/[0.02]">
-            <span className="text-snow break-all">{r.name}</span>
-            <span className="text-[13px] text-fog">{r.reason}</span>
+          <li key={i} className="grid gap-0.5 px-4 py-2.5 rounded-sm odd:bg-tint/[0.02]">
+            <span className="text-fg break-all">{r.name}</span>
+            <span className="text-[13px] text-muted">{r.reason}</span>
           </li>
         ))}
       </ul>
@@ -72,19 +72,19 @@ export function SamplesDrawer({ open, title, samples, onDelete, onClose, childre
   const ref = useModal(open);
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="drawer-title"
-      className="m-0 mt-auto sm:mt-0 sm:ml-auto w-full sm:w-[min(520px,100vw)] max-w-none h-[85dvh] sm:h-dvh max-h-none bg-graphite text-snow
+      className="m-0 mt-auto sm:mt-0 sm:ml-auto w-full sm:w-[min(520px,100vw)] max-w-none h-[85dvh] sm:h-dvh max-h-none bg-surface text-fg
         rounded-t-lg sm:rounded-none hairline shadow-panel p-0 open:motion-safe:animate-rise">
-      <div className="sticky top-0 z-10 flex items-center justify-between pl-6 pr-2 h-14 bg-graphite border-b-[length:var(--hairline)] border-[var(--line)]">
+      <div className="sticky top-0 z-10 flex items-center justify-between pl-6 pr-2 h-14 bg-surface border-b-[length:var(--hairline)] border-[var(--line)]">
         <h2 id="drawer-title" className="text-base font-[450] truncate">{title}</h2>
         <IconButton label={t.classCard.close} onClick={onClose}><CloseIcon /></IconButton>
       </div>
       <ul className="p-4 grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-2">
         {samples.map((s, i) => (
           <li key={s.id} className="relative group">
-            <img src={s.thumb} alt="" className="w-full aspect-square rounded-xs object-cover bg-charcoal" />
+            <img src={s.thumb} alt="" className="w-full aspect-square rounded-xs object-cover bg-raised" />
             <button type="button" aria-label={fmt(t.classCard.deleteSample, { n: i + 1 })} onClick={() => onDelete(s.id)}
               className="absolute top-0 right-0 grid place-items-center size-11 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-[var(--dur-fast)]">
-              <span className="grid place-items-center size-6 rounded-full bg-void/80 text-snow"><CloseIcon className="size-3.5" /></span>
+              <span className="grid place-items-center size-6 rounded-full bg-canvas/80 text-fg"><CloseIcon className="size-3.5" /></span>
             </button>
           </li>
         ))}
@@ -102,13 +102,13 @@ export function UnsavedDialog({ open, name, onSave, onDiscard, onCancel }: {
   const ref = useModal(open);
   return (
     <dialog ref={ref} onClose={onCancel} aria-labelledby="unsaved-title" aria-describedby="unsaved-body"
-      className="m-auto w-[min(440px,calc(100vw-32px))] bg-graphite text-snow rounded-lg hairline shadow-panel p-6 open:motion-safe:animate-rise">
+      className="m-auto w-[min(440px,calc(100vw-32px))] bg-surface text-fg rounded-lg hairline shadow-panel p-6 open:motion-safe:animate-rise">
       <h2 id="unsaved-title" className="text-subheading font-normal leading-[1.35]">{fmt(t.project.unsavedTitle, { name })}</h2>
-      <p id="unsaved-body" className="mt-2 text-chalk">{t.project.unsavedBody}</p>
+      <p id="unsaved-body" className="mt-2 text-soft">{t.project.unsavedBody}</p>
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onDiscard} className="min-h-11 px-5 rounded-pill bg-white/5 hover:bg-white/10 text-coral press">{t.project.discard}</button>
-        <button type="button" onClick={onCancel} className="min-h-11 px-5 rounded-pill bg-white/5 hover:bg-white/10 text-snow press">{t.project.cancel}</button>
-        <button type="button" data-autofocus onClick={onSave} className="min-h-11 px-5 rounded-pill bg-bone text-ink press">{t.project.saveAndContinue}</button>
+        <button type="button" onClick={onDiscard} className="min-h-11 px-5 rounded-pill bg-tint/5 hover:bg-tint/10 text-danger press">{t.project.discard}</button>
+        <button type="button" onClick={onCancel} className="min-h-11 px-5 rounded-pill bg-tint/5 hover:bg-tint/10 text-fg press">{t.project.cancel}</button>
+        <button type="button" data-autofocus onClick={onSave} className="min-h-11 px-5 rounded-pill bg-cta text-on-cta press">{t.project.saveAndContinue}</button>
       </div>
     </dialog>
   );
@@ -128,14 +128,14 @@ export function RecoveryDialog({ open, name, savedAt, classes, samples, broken, 
   const confirmSkipWasShown = useRef(false); // after Back, focus returns to Recover (the dialog is already open)
   if (confirmSkip) confirmSkipWasShown.current = true;
   const time = new Date(savedAt).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
-  const primary = 'min-h-11 px-5 rounded-pill bg-bone text-ink press';
-  const ghost = 'min-h-11 px-5 rounded-pill bg-white/5 hover:bg-white/10 text-snow press';
+  const primary = 'min-h-11 px-5 rounded-pill bg-cta text-on-cta press';
+  const ghost = 'min-h-11 px-5 rounded-pill bg-tint/5 hover:bg-tint/10 text-fg press';
   return (
     // No dismissal without a decision: Esc is refused, and if the browser closes it anyway (a repeated Esc), it reopens.
     <dialog ref={ref} onCancel={(e) => e.preventDefault()} onClose={() => open && ref.current?.showModal()} aria-labelledby="recover-title" aria-describedby="recover-body"
-      className="m-auto w-[min(460px,calc(100vw-32px))] bg-graphite text-snow rounded-lg hairline shadow-panel p-6 open:motion-safe:animate-rise">
+      className="m-auto w-[min(460px,calc(100vw-32px))] bg-surface text-fg rounded-lg hairline shadow-panel p-6 open:motion-safe:animate-rise">
       <h2 id="recover-title" className="text-subheading font-normal leading-[1.35]">{t.project.recoverTitle}</h2>
-      <p id="recover-body" className="mt-2 text-chalk leading-[1.5]">
+      <p id="recover-body" className="mt-2 text-soft leading-[1.5]">
         {broken ? t.project.recoverBroken
           : confirmSkip ? t.project.skipConfirm
           : fmt(t.project.recoverBody, { name, time, classes, samples })}
@@ -143,12 +143,12 @@ export function RecoveryDialog({ open, name, savedAt, classes, samples, broken, 
       <div className="mt-6 flex flex-wrap justify-end gap-2">
         {broken ? (
           <>
-            <button type="button" onClick={onDiscard} className={`${ghost} text-coral`}>{t.project.skipYes}</button>
+            <button type="button" onClick={onDiscard} className={`${ghost} text-danger`}>{t.project.skipYes}</button>
             <button type="button" data-autofocus onClick={onExportRaw} className={primary}>{t.project.exportRaw}</button>
           </>
         ) : confirmSkip ? (
           <>
-            <button type="button" onClick={onDiscard} className={`${ghost} text-coral`}>{t.project.skipYes}</button>
+            <button type="button" onClick={onDiscard} className={`${ghost} text-danger`}>{t.project.skipYes}</button>
             <button type="button" autoFocus onClick={() => setConfirmSkip(false)} className={primary}>{t.project.back}</button>
           </>
         ) : (
@@ -167,13 +167,13 @@ export function CaptureSheet({ title, count, closeLabel, onClose, children }: { 
   const ref = useModal(true);
   return (
     <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}
-      className="fixed inset-x-0 top-auto bottom-0 m-0 w-full max-w-none h-[90dvh] max-h-none overflow-y-auto overscroll-contain bg-graphite text-snow rounded-t-lg hairline shadow-panel
+      className="fixed inset-x-0 top-auto bottom-0 m-0 w-full max-w-none h-[90dvh] max-h-none overflow-y-auto overscroll-contain bg-surface text-fg rounded-t-lg hairline shadow-panel
         px-4 pt-2 pb-[calc(16px+env(safe-area-inset-bottom))] open:motion-safe:animate-[sheet-in_var(--dur-slow)_var(--ease-out)_both] open:motion-reduce:animate-[fade-in_var(--dur-base)_both]">
-      <div aria-hidden="true" className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/15" />
+      <div aria-hidden="true" className="mx-auto mb-2 h-1 w-10 rounded-full bg-tint/15" />
       <header className="flex items-center gap-3 min-h-11">
         <h2 className="text-base font-[450] truncate">{title}</h2>
-        <span className="shrink-0 text-fog tabular-nums">{count}</span>
-        <button type="button" onClick={onClose} className="ml-auto shrink-0 min-h-11 px-4 rounded-pill bg-white/5 hover:bg-white/10 text-snow press">{closeLabel}</button>
+        <span className="shrink-0 text-muted tabular-nums">{count}</span>
+        <button type="button" onClick={onClose} className="ml-auto shrink-0 min-h-11 px-4 rounded-pill bg-tint/5 hover:bg-tint/10 text-fg press">{closeLabel}</button>
       </header>
       {children}
     </dialog>

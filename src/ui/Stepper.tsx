@@ -14,7 +14,7 @@ export function Stepper({ step, done, previewLocked, onStep }: {
   const labels = [t.stepper.samples, t.stepper.train, t.stepper.preview];
   return (
     <nav aria-label={t.stepper.label}
-      className="md:hidden sticky top-[calc(48px+env(safe-area-inset-top))] z-10 grid grid-cols-3 bg-void/95 border-b-[length:var(--hairline)] border-[var(--line)]">
+      className="md:hidden sticky top-[calc(48px+env(safe-area-inset-top))] z-10 grid grid-cols-3 bg-canvas/95 border-b-[length:var(--hairline)] border-[var(--line)]">
       {labels.map((label, i) => {
         const n = (i + 1) as Step;
         const current = step === n;
@@ -22,14 +22,14 @@ export function Stepper({ step, done, previewLocked, onStep }: {
         return (
           <button key={n} type="button" disabled={locked} aria-current={current ? 'step' : undefined}
             title={locked ? t.stepper.locked : undefined} onClick={() => onStep(n)}
-            className={`relative min-h-12 px-1 flex items-center justify-center gap-1.5 text-[13px] transition-colors duration-[var(--dur-fast)] disabled:text-ash
-              ${current ? 'text-snow' : 'text-fog hover:text-snow'}`}>
-            <span aria-hidden="true" className={`grid place-items-center size-5 rounded-full text-[11px] tabular-nums ${n < 3 && done[i] ? 'bg-mint/15 text-mint' : current ? 'bg-bone text-ink' : 'hairline'}`}>
+            className={`relative min-h-12 px-1 flex items-center justify-center gap-1.5 text-[13px] transition-colors duration-[var(--dur-fast)] disabled:text-subtle
+              ${current ? 'text-fg' : 'text-muted hover:text-fg'}`}>
+            <span aria-hidden="true" className={`grid place-items-center size-5 rounded-full text-[11px] tabular-nums ${n < 3 && done[i] ? 'bg-success/15 text-success' : current ? 'bg-cta text-on-cta' : 'hairline'}`}>
               {n < 3 && done[i] ? '✓' : n}
             </span>
             {label}
             {n < 3 && done[i] && <span className="sr-only">({t.stepper.done})</span>}
-            <span aria-hidden="true" className={`absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-signal-blue transition-opacity duration-[var(--dur-fast)] ${current ? '' : 'opacity-0'}`} />
+            <span aria-hidden="true" className={`absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-accent transition-opacity duration-[var(--dur-fast)] ${current ? '' : 'opacity-0'}`} />
           </button>
         );
       })}
@@ -41,7 +41,7 @@ export function Stepper({ step, done, previewLocked, onStep }: {
 export function NextStep({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick}
-      className="md:hidden w-full min-h-11 px-5 rounded-pill bg-white/5 hover:bg-white/10 text-snow press">
+      className="md:hidden w-full min-h-11 px-5 rounded-pill bg-tint/5 hover:bg-tint/10 text-fg press">
       {label} <span aria-hidden="true">→</span>
     </button>
   );

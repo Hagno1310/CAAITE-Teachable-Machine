@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { pngs, expectNoHScroll } from './helpers';
+import { pngs, expectNoHScroll, shot } from './helpers';
 
 // Seam (3) of #5: class management in the real UI.
 
@@ -96,11 +96,11 @@ test('remove all samples asks first with focus on Cancel; view all and delete on
     await expectNoHScroll(page, `no horizontal scroll @${width}`);
     await page.getByRole('button', { name: 'Tuỳ chọn lớp: Lớp 1' }).click();
     await page.waitForTimeout(400);
-    await page.screenshot({ path: `test-results/screens/S1-classes-${width}.png` });
+    await page.screenshot({ path: shot(`S1-classes-${width}.png`) });
     await page.keyboard.press('Escape');
     await card1.getByRole('button', { name: /Xem tất cả/ }).click();
     await page.waitForTimeout(400);
-    await page.screenshot({ path: `test-results/screens/D2-${width}.png` });
+    await page.screenshot({ path: shot(`D2-${width}.png`) });
     await page.keyboard.press('Escape');
   }
 });

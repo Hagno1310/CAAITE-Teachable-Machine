@@ -15,7 +15,62 @@ if (!xml.includes('permission.CAMERA')) {
 }
 // Launcher icon from the CAAITE logo (rendered by scripts/icons.mjs); the adaptive background is the template's white.
 cpSync('assets/icons/android', 'android/app/src/main/res', { recursive: true });
-console.log('android/ patched: camera + microphone permissions, CAAITE launcher icon');
+// #19 theme: the in-app choice (system / light / dark) drives the WebView/window background and the status- and
+// navigation-bar icons. ThemePlugin saves it; MainActivity applies it in onCreate, before the page paints.
+const pkg = 'android/app/src/main/java/vn/caaite/teachablemachine';
+writeFileSync(`${pkg}/MainActivity.java`, `package vn.caaite.teachablemachine;
+
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.os.Bundle;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+  static final String PREFS = "ctm", THEME = "theme";
+
+  @Override
+  public void onCreate(Bundle savedInstanceState) {
+    registerPlugin(ThemePlugin.class);
+    super.onCreate(savedInstanceState);
+    applyTheme(getSharedPreferences(PREFS, MODE_PRIVATE).getString(THEME, "system"));
+  }
+
+  /** pref: system | light | dark. "system" reads the current OS night mode. */
+  void applyTheme(String pref) {
+    boolean osNight = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    boolean night = "dark".equals(pref) || (!"light".equals(pref) && osNight);
+    int canvas = Color.parseColor(night ? "#0b0c0e" : "#f5f5f6");
+    getWindow().getDecorView().setBackgroundColor(canvas);
+    getBridge().getWebView().setBackgroundColor(canvas);
+    WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+    bars.setAppearanceLightStatusBars(!night);
+    bars.setAppearanceLightNavigationBars(!night);
+  }
+}
+`);
+writeFileSync(`${pkg}/ThemePlugin.java`, `package vn.caaite.teachablemachine;
+
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+/** Called by src/ui/theme.ts: Theme.set({ pref }). */
+@CapacitorPlugin(name = "Theme")
+public class ThemePlugin extends Plugin {
+  @PluginMethod
+  public void set(PluginCall call) {
+    String pref = call.getString("pref", "system");
+    if (!pref.equals("light") && !pref.equals("dark")) pref = "system"; // untrusted input from the page
+    getContext().getSharedPreferences(MainActivity.PREFS, android.content.Context.MODE_PRIVATE).edit().putString(MainActivity.THEME, pref).apply();
+    final String p = pref;
+    getActivity().runOnUiThread(() -> { ((MainActivity) getActivity()).applyTheme(p); call.resolve(); });
+  }
+}
+`);
+console.log('android/ patched: camera + microphone permissions, CAAITE launcher icon, theme plugin');
 
 // Dev convenience: point Gradle at the default SDK location when ANDROID_HOME is not set (CI sets it).
 const defaultSdk = process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'Android', 'Sdk');

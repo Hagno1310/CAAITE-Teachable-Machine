@@ -29,13 +29,13 @@ function ErrorScreen({ error }: { error: unknown }) {
   const { t } = useI18n();
   return (
     <main role="alert" className="min-h-full grid place-items-center p-6">
-      <div className="w-full max-w-[480px] bg-graphite rounded-lg hairline shadow-panel p-6 sm:p-8">
+      <div className="w-full max-w-[480px] bg-surface rounded-lg hairline shadow-panel p-6 sm:p-8">
         <h1 className="text-heading font-normal">{t.error.title}</h1>
-        <p className="mt-3 text-chalk leading-[1.5]">{t.error.body}</p>
-        <button type="button" onClick={() => location.reload()} className="mt-6 min-h-11 px-5 rounded-pill bg-bone text-ink press">{t.error.reload}</button>
-        <details className="mt-6 text-fog">
+        <p className="mt-3 text-soft leading-[1.5]">{t.error.body}</p>
+        <button type="button" onClick={() => location.reload()} className="mt-6 min-h-11 px-5 rounded-pill bg-cta text-on-cta press">{t.error.reload}</button>
+        <details className="mt-6 text-muted">
           <summary className="cursor-pointer min-h-11 flex items-center">{t.error.details}</summary>
-          <pre className="mt-2 p-3 rounded-sm bg-charcoal text-xs text-chalk whitespace-pre-wrap break-words">{String(error instanceof Error ? error.stack ?? error.message : error)}</pre>
+          <pre className="mt-2 p-3 rounded-sm bg-raised text-xs text-soft whitespace-pre-wrap break-words">{String(error instanceof Error ? error.stack ?? error.message : error)}</pre>
         </details>
       </div>
     </main>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoHScroll, pngs } from './helpers';
+import { expectNoHScroll, pngs, shot } from './helpers';
 
 // Seams (2)–(4) of #12: the phone and tablet layouts, and Android behaviour (UA spoofed: the app keys
 // Android-only behaviour off the user agent, so Chromium can stand in for the WebView).
@@ -47,7 +47,7 @@ test.describe('phone (390 px)', () => {
     await expectTouchTargets(page, '① empty');
 
     await addTwoClasses(page);
-    await page.screenshot({ path: 'test-results/screens/stepper-1-390.png' });
+    await page.screenshot({ path: shot('stepper-1-390.png') });
     await page.getByRole('button', { name: 'Tiếp: Huấn luyện' }).click();
     const train = page.getByRole('region', { name: 'Huấn luyện' });
     await expect(train).toBeVisible();
@@ -58,7 +58,7 @@ test.describe('phone (390 px)', () => {
     await train.getByRole('button', { name: 'Huấn luyện mô hình' }).click();
     await expect(train.getByText('✓ Đã huấn luyện xong')).toBeVisible({ timeout: 90_000 });
     await expect(step(/Chạy thử/)).toBeEnabled();
-    await page.screenshot({ path: 'test-results/screens/stepper-2-390.png' });
+    await page.screenshot({ path: shot('stepper-2-390.png') });
     await page.getByRole('button', { name: 'Tiếp: Chạy thử' }).click();
 
     const preview = page.getByRole('region', { name: 'Chạy thử' });
@@ -72,7 +72,7 @@ test.describe('phone (390 px)', () => {
     expect((await exp.boundingBox())!.y).toBeGreaterThanOrEqual(last.y + last.height);
     await expectTouchTargets(page, '③');
     await expectNoHScroll(page, '③');
-    await page.screenshot({ path: 'test-results/screens/stepper-3-390.png' });
+    await page.screenshot({ path: shot('stepper-3-390.png') });
 
     // The bar navigates back; the capture frame opens as a 90% bottom sheet.
     await step(/Thu mẫu/).click();
@@ -84,7 +84,7 @@ test.describe('phone (390 px)', () => {
     expect(Math.abs(s.height - 844 * 0.9)).toBeLessThan(2);
     expect(Math.abs(s.y + s.height - 844)).toBeLessThan(1);
     await expectTouchTargets(page, 'sheet');
-    await page.screenshot({ path: 'test-results/screens/capture-sheet-390.png' });
+    await page.screenshot({ path: shot('capture-sheet-390.png') });
     await sheet.getByRole('button', { name: 'Đóng webcam' }).click();
     await expect(sheet).toBeHidden();
   });
@@ -102,7 +102,7 @@ test.describe('tablet (900 px)', () => {
     expect(preview!.y).toBeGreaterThan(train!.y + train!.height);
     expect(train!.y - cls!.y).toBeLessThan(40); // both columns start at the top
     await expectNoHScroll(page, '@900');
-    await page.screenshot({ path: 'test-results/screens/workspace-900.png' });
+    await page.screenshot({ path: shot('workspace-900.png') });
   });
 });
 

@@ -26,17 +26,17 @@ function ToastItem({ toast, onDone }: { toast: ToastState; onDone: () => void })
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- one window per toast
 
   return (
-    <div className="pointer-events-auto relative overflow-hidden flex items-center gap-1 max-w-[380px] bg-graphite rounded-md hairline shadow-panel py-1.5 pl-4 pr-1 motion-safe:animate-rise">
+    <div className="pointer-events-auto relative overflow-hidden flex items-center gap-1 max-w-[380px] bg-surface rounded-md hairline shadow-panel py-1.5 pl-4 pr-1 motion-safe:animate-rise">
       <span className="py-2 leading-[1.45] mr-2">{toast.message}</span>
       {toast.action && (
         <button type="button" onClick={() => { toast.action!.run(); onDone(); }}
-          className="shrink-0 min-h-11 px-3 rounded-pill text-arc-blue hover:bg-white/5 press">
+          className="shrink-0 min-h-11 px-3 rounded-pill text-accent-soft hover:bg-tint/5 press">
           {toast.action.label}
         </button>
       )}
       <IconButton label={t.classCard.dismiss} onClick={onDone}><CloseIcon className="size-4" /></IconButton>
       {toast.action && (
-        <span aria-hidden="true" className="absolute left-0 bottom-0 h-0.5 w-full bg-signal-blue origin-left"
+        <span aria-hidden="true" className="absolute left-0 bottom-0 h-0.5 w-full bg-accent origin-left"
           style={{ animation: `toast-countdown ${TOAST_MS}ms linear both` }} />
       )}
     </div>
