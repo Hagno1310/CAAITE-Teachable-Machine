@@ -125,6 +125,8 @@ const vi = {
   webcam: {
     open: 'Webcam',
     close: 'Đóng webcam',
+    front: 'Camera trước',
+    back: 'Camera sau',
     requesting: 'Đang chờ quyền dùng camera…',
     denied: 'Ứng dụng chưa được phép dùng camera. Hãy cho phép trong cài đặt quyền rồi thử lại.',
     noDevice: 'Không tìm thấy camera nào. Hãy cắm webcam rồi thử lại.',
@@ -373,6 +375,8 @@ const en: Dictionary = {
   webcam: {
     open: 'Webcam',
     close: 'Close webcam',
+    front: 'Front camera',
+    back: 'Back camera',
     requesting: 'Waiting for camera permission…',
     denied: 'The app is not allowed to use the camera. Allow it in the permission settings, then try again.',
     noDevice: 'No camera found. Connect a webcam, then try again.',

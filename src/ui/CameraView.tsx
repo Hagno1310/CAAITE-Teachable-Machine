@@ -1,3 +1,4 @@
+import { cameraNames } from './camera';
 import { useI18n } from './i18n/I18nProvider';
 import { FlipIcon } from './icons';
 import type { useCamera } from './useCamera';
@@ -33,7 +34,7 @@ export function CameraView({ cam, flip, recording = false, onFlip }: {
           {cam.cameras.length > 1 && (
             <select aria-label={t.webcam.camera} value={cam.deviceId ?? ''} onChange={(e) => cam.setDeviceId(e.target.value || undefined)}
               className="min-h-11 flex-1 min-w-0 px-3 rounded-xs bg-charcoal hairline text-snow">
-              {cam.cameras.map((c, i) => <option key={c.deviceId} value={c.deviceId}>{c.label || `${t.webcam.camera} ${i + 1}`}</option>)}
+              {cameraNames(cam.cameras.map((c) => c.label), t.webcam).map((name, i) => <option key={cam.cameras[i].deviceId} value={cam.cameras[i].deviceId}>{name}</option>)}
             </select>
           )}
           <button type="button" onClick={onFlip} aria-label={t.webcam.flip} title={t.webcam.flip} aria-pressed={flip}

@@ -65,6 +65,9 @@
 
 @layer base {
   html, body, #root { height: 100%; }
+  /* Content taller than the screen overflows #root (and body's padding), so the last row would scroll only as far
+     as under Android's navigation bar: keep room for it at the end of the overflow. */
+  #root::after { content: ''; display: block; height: env(safe-area-inset-bottom); }
   body {
     background: var(--color-void);
     color: var(--color-snow);

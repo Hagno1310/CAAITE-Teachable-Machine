@@ -25,4 +25,15 @@ export async function listCameras(): Promise<MediaDeviceInfo[]> {
   return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
 }
 
+/** Picker names. Android WebView labels read "camera 1, facing front": say front/back camera instead (2nd back camera → "… 2"). */
+export function cameraNames(labels: string[], words: { camera: string; front: string; back: string }): string[] {
+  const seen = { front: 0, back: 0 };
+  return labels.map((label, i) => {
+    const facing = /facing (front|back)/i.exec(label)?.[1].toLowerCase() as 'front' | 'back' | undefined;
+    if (!facing) return label || `${words.camera} ${i + 1}`;
+    const n = ++seen[facing];
+    return n > 1 ? `${words[facing]} ${n}` : words[facing];
+  });
+}
+
 export const stopStream = (s: MediaStream | null) => s?.getTracks().forEach((t) => t.stop());

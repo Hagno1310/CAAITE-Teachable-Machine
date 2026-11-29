@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cameraErrorKind } from './camera';
+import { cameraErrorKind, cameraNames } from './camera';
 
 const err = (name: string) => Object.assign(new Error(name), { name });
 
@@ -19,5 +19,16 @@ describe('cameraErrorKind (FR-DEV-001/002)', () => {
   it('treats anything else as "unknown"', () => {
     expect(cameraErrorKind(new Error('boom'))).toBe('unknown');
     expect(cameraErrorKind('nope')).toBe('unknown');
+  });
+});
+
+describe('cameraNames', () => {
+  const words = { camera: 'Camera', front: 'Camera trước', back: 'Camera sau' };
+  it('names Android WebView cameras front/back, numbering repeats', () => {
+    expect(cameraNames(['camera 0, facing back', 'camera 1, facing front', 'camera 2, facing back'], words))
+      .toEqual(['Camera sau', 'Camera trước', 'Camera sau 2']);
+  });
+  it('keeps desktop labels and numbers unlabelled ones', () => {
+    expect(cameraNames(['HD Webcam (046d:0825)', ''], words)).toEqual(['HD Webcam (046d:0825)', 'Camera 2']);
   });
 });
