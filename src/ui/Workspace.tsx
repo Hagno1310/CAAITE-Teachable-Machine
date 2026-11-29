@@ -448,7 +448,8 @@ export function Workspace({ type, opened, onExit, onOpen }: {
 
   return (
     <div className="relative min-h-full flex flex-col">
-      <TopBar title={dirty ? `${name} •` : name}
+      <TopBar title={<ProjectName name={name} dirty={dirty} disabled={training || !!opening}
+        onRename={(n) => { setName(n); target.current = undefined; /* the old file handle would put its own name back on save */ }} />}
         leading={<IconButton label={t.workspace.back} onClick={() => guard(() => leaveWith(onExit))}><BackIcon /></IconButton>}
         action={<ProjectMenu disabled={training || !!opening} actions={{
           onNew: () => guard(() => leaveWith(onExit)),
@@ -566,5 +567,28 @@ export function Workspace({ type, opened, onExit, onOpen }: {
 
       {!drawerFor && <Toasts toasts={toasts} onDismiss={dismissToast} />}
     </div>
+  );
+}
+
+/** Tap the project name to rename it (Android has no Save-as dialog to name it). Enter/blur saves, Esc cancels, empty keeps the old name. */
+function ProjectName({ name, dirty, disabled, onRename }: { name: string; dirty: boolean; disabled: boolean; onRename: (n: string) => void }) {
+  const { t } = useI18n();
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => { const n = draft?.trim(); if (n && n !== name) onRename(n); setDraft(null); };
+  if (draft === null) {
+    return (
+      <button type="button" disabled={disabled} onClick={() => setDraft(name)} title={t.project.rename} aria-label={t.project.rename}
+        className="max-w-full min-h-11 px-1 -mx-1 rounded-xs text-left truncate hover:bg-white/5 disabled:hover:bg-transparent">
+        {dirty ? `${name} •` : name}
+      </button>
+    );
+  }
+  return (
+    <input autoFocus value={draft} aria-label={t.project.nameLabel} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+        if (e.key === 'Escape') { e.stopPropagation(); setDraft(null); } // unmounts before blur fires
+      }}
+      className="w-full min-h-11 px-2 rounded-xs bg-charcoal outline-none ring-[1.5px] ring-ring-blue/60" />
   );
 }

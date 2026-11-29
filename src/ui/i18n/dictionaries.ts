@@ -18,6 +18,8 @@ const vi = {
   },
   project: {
     untitled: 'Dự án chưa đặt tên',
+    rename: 'Đổi tên dự án',
+    nameLabel: 'Tên dự án',
     menu: 'Dự án',
     new: 'Dự án mới',
     open: 'Mở dự án…',
@@ -264,6 +266,8 @@ const en: Dictionary = {
   },
   project: {
     untitled: 'Untitled project',
+    rename: 'Rename project',
+    nameLabel: 'Project name',
     menu: 'Project',
     new: 'New project',
     open: 'Open project…',

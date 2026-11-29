@@ -71,6 +71,10 @@ test.describe('phone (390 px)', () => {
     expect(box.y + box.height).toBeGreaterThan(844 - 100);
     expect(box.y + box.height).toBeLessThanOrEqual(844);
     await expect(preview.getByTestId('confidence')).toHaveCount(2, { timeout: 30_000 });
+    // Scrolled to the end, nothing hides under the pinned button.
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight }));
+    const last = (await preview.getByTestId('confidence').last().boundingBox())!;
+    expect(last.y + last.height).toBeLessThanOrEqual((await exp.boundingBox())!.y);
     await expectTouchTargets(page, '③');
     await expectNoHScroll(page, '③');
     await page.screenshot({ path: 'test-results/screens/stepper-3-390.png' });

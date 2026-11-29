@@ -102,3 +102,19 @@ test('leaving with unsaved changes asks Save / Don’t save / Cancel; a damaged 
   await openFromStart(page, { name: 'x.tmc', bytes: Buffer.from('PK nope') });
   await expect(page.getByRole('alert')).toHaveText('Tệp này bị hỏng hoặc không phải dự án .tmc.');
 });
+
+test('rename the project from the top bar: the saved file takes the new name, Esc cancels', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Dự án hình ảnh/ }).click();
+  const title = page.locator('header').first();
+  await title.getByRole('button', { name: 'Đổi tên dự án' }).click();
+  await page.getByRole('textbox', { name: 'Tên dự án' }).fill('Bài 1: Mèo');
+  await page.keyboard.press('Enter');
+  await expect(title).toContainText('Bài 1: Mèo');
+  await title.getByRole('button', { name: 'Đổi tên dự án' }).click();
+  await page.getByRole('textbox', { name: 'Tên dự án' }).fill('bỏ');
+  await page.keyboard.press('Escape');
+  await expect(title).toContainText('Bài 1: Mèo');
+  await page.locator('body').click({ position: { x: 5, y: 300 } });
+  expect((await saveWithCtrlS(page)).name).toBe('Bai 1 Meo.tmc');
+});

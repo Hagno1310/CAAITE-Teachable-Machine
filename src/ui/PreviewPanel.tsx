@@ -23,7 +23,7 @@ export function PreviewPanel({ classes, classify, cameraBusy, onExport }: {
   const hasModel = !!classes;
 
   return (
-    <section aria-labelledby="preview-title" data-flow="preview" className="bg-graphite rounded-md hairline shadow-panel p-4 sm:p-5">
+    <section aria-labelledby="preview-title" data-flow="preview" className={`bg-graphite rounded-md hairline shadow-panel p-4 sm:p-5 ${hasModel ? 'max-md:pb-[calc(96px+env(safe-area-inset-bottom))]' : ''}`}>
       <div className="flex items-center gap-3 min-h-11">
         <h2 id="preview-title" className="text-base font-[450]">{t.preview.title}</h2>
         {hasModel && (

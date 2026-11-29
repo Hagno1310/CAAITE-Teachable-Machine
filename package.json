@@ -33,6 +33,7 @@
     ],
     "win": {
       "target": "portable",
+      "icon": "assets/icons/icon.png",
       "artifactName": "CAAITE-Teachable-Machine-${version}-portable.exe"
     }
   },

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="57171 57560 503513 368080">
+  <title>CAAITE</title>
+  <defs>
+    <linearGradient id="g-swoosh" gradientUnits="userSpaceOnUse" x1="70000" y1="236000" x2="556000" y2="419000"><stop offset="0" stop-color="#5053F7"/><stop offset="0.2" stop-color="#4F58F4"/><stop offset="0.55" stop-color="#3F7DE1"/><stop offset="0.8" stop-color="#3D99E1"/><stop offset="1" stop-color="#8ADDEA"/></linearGradient>
+    <linearGradient id="g-leg-left" gradientUnits="userSpaceOnUse" x1="272000" y1="172000" x2="168000" y2="345000"><stop offset="0" stop-color="#5152F3"/><stop offset="0.35" stop-color="#4B67F0"/><stop offset="0.7" stop-color="#4880E8"/><stop offset="1" stop-color="#3DA2DE"/></linearGradient>
+    <linearGradient id="g-leg-inner" gradientUnits="userSpaceOnUse" x1="258000" y1="178000" x2="388000" y2="356000"><stop offset="0" stop-color="#4F54F5"/><stop offset="0.45" stop-color="#4288E4"/><stop offset="0.8" stop-color="#30D1D0"/><stop offset="1" stop-color="#2DDECB"/></linearGradient>
+    <linearGradient id="g-leg-right" gradientUnits="userSpaceOnUse" x1="300000" y1="168000" x2="452000" y2="358000"><stop offset="0" stop-color="#5052F6"/><stop offset="0.4" stop-color="#4976EC"/><stop offset="0.75" stop-color="#408BE1"/><stop offset="1" stop-color="#39A4DF"/></linearGradient>
+    <linearGradient id="g-crossbar" gradientUnits="userSpaceOnUse" x1="240000" y1="308000" x2="312000" y2="300000"><stop offset="0" stop-color="#5152F6"/><stop offset="0.6" stop-color="#4C66F0"/><stop offset="1" stop-color="#3D9BDF"/></linearGradient>
+    <linearGradient id="g-star" gradientUnits="userSpaceOnUse" x1="262000" y1="80000" x2="312000" y2="126000"><stop offset="0" stop-color="#4D60EE"/><stop offset="0.5" stop-color="#3F8FE2"/><stop offset="1" stop-color="#2FCAD2"/></linearGradient>
+  </defs>
+  <path id="swoosh" d="M271272 121023 C271272 121023 123952 128531 69469 216594 C65532 222957 63627 229193 63500 235428 L63500 236574 C65151 330872 480822 406464 549275 418299 C495300 408882 224790 357342 117221 256808 C59563 202850 271272 121023 271272 121023 Z M549275 418299 C555371 419317 558800 419953 558800 419953 C558800 419953 555498 419444 549275 418299 Z" fill="url(#g-swoosh)"/>
+  <path id="leg-left" d="M266446 164545 L177546 293967 C186690 299312 196215 304530 206121 309365 L284099 195087 Z M162052 321837 C162052 321837 156337 335072 161544 351361 L168529 367523 L191770 333417 C181483 329600 171577 325654 162179 321709 Z" fill="url(#g-leg-left)"/>
+  <path id="leg-inner" d="M346202 339526 L247777 194705 L266319 164800 L400431 364341 L397129 364341 C375920 364214 356489 354669 346202 339653 Z" fill="url(#g-leg-inner)"/>
+  <path id="leg-right" d="M288544 163527 L409702 338380 C420370 353651 440182 363196 461772 363196 L465582 363196 L341884 184525 C332994 171672 316230 163654 298196 163654 Z" fill="url(#g-leg-right)"/>
+  <path id="crossbar" d="M289814 285695 L302133 285823 L320929 313310 L229489 313056 C242824 294222 265938 283659 289814 285568 Z" fill="url(#g-crossbar)"/>
+  <path id="star" d="M286385 63629 C286385 63629 290830 84627 297942 91626 C304673 98371 324485 101934 324485 101934 C324485 101934 304927 106515 298196 113387 C291338 120387 286766 140621 286766 140621 C286766 140621 283083 119750 276098 112751 C269113 105752 248666 102189 248666 102189 C248666 102189 269113 98498 275971 91499 C282829 84500 286385 63502 286385 63502 Z" fill="url(#g-star)"/>
+</svg>
