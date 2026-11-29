@@ -11,8 +11,9 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function saveWithCtrlS(page: Page) {
+async function saveWithCtrlS(page: Page, toast?: string) {
   const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
+  if (toast) await expect(page.getByText(toast)).toBeVisible(); // before reading the file: the toast times out
   return { name: download.suggestedFilename(), bytes: readFileSync((await download.path())!) };
 }
 
@@ -44,9 +45,8 @@ test('save with Ctrl+S, reopen from the start screen: classes, samples and model
   const title = page.locator('header').first();
   await expect(title).toContainText('Dự án chưa đặt tên •'); // unsaved marker
   await page.locator('body').click({ position: { x: 5, y: 300 } }); // focus out of inputs so Ctrl+S reaches the app
-  const file = await saveWithCtrlS(page);
+  const file = await saveWithCtrlS(page, 'Đã lưu “Dự án chưa đặt tên”.'); // a download keeps the user's name
   expect(file.name).toBe('Du an chua dat ten.tmc');
-  await expect(page.getByText('Đã lưu “Dự án chưa đặt tên”.')).toBeVisible(); // a download keeps the user's name
   await expect(title).not.toContainText('•');
 
   // Back to start (nothing unsaved → no question), then reopen.
@@ -107,14 +107,15 @@ test('rename the project from the top bar: the saved file takes the new name, Es
   await page.goto('/');
   await page.getByRole('button', { name: /Dự án hình ảnh/ }).click();
   const title = page.locator('header').first();
-  await title.getByRole('button', { name: 'Đổi tên dự án' }).click();
+  await title.getByTitle('Đổi tên dự án').click();
   await page.getByRole('textbox', { name: 'Tên dự án' }).fill('Bài 1: Mèo');
   await page.keyboard.press('Enter');
-  await expect(title).toContainText('Bài 1: Mèo');
-  await title.getByRole('button', { name: 'Đổi tên dự án' }).click();
+  await expect(title).toContainText('Bài 1: Mèo •'); // a rename is an unsaved change
+  await title.getByTitle('Đổi tên dự án').click();
   await page.getByRole('textbox', { name: 'Tên dự án' }).fill('bỏ');
   await page.keyboard.press('Escape');
   await expect(title).toContainText('Bài 1: Mèo');
   await page.locator('body').click({ position: { x: 5, y: 300 } });
   expect((await saveWithCtrlS(page)).name).toBe('Bai 1 Meo.tmc');
+  await expect(title).not.toContainText('•');
 });

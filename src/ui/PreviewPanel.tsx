@@ -23,11 +23,11 @@ export function PreviewPanel({ classes, classify, cameraBusy, onExport }: {
   const hasModel = !!classes;
 
   return (
-    <section aria-labelledby="preview-title" data-flow="preview" className={`bg-graphite rounded-md hairline shadow-panel p-4 sm:p-5 ${hasModel ? 'max-md:pb-[calc(96px+env(safe-area-inset-bottom))]' : ''}`}>
+    <section aria-labelledby="preview-title" data-flow="preview" className={`bg-graphite rounded-md hairline shadow-panel p-4 sm:p-5`}>
       <div className="flex items-center gap-3 min-h-11">
         <h2 id="preview-title" className="text-base font-[450]">{t.preview.title}</h2>
         {hasModel && (
-          <button type="button" onClick={onExport} className="ml-auto min-h-11 px-4 rounded-pill bg-bone text-ink press max-md:fixed max-md:z-10 max-md:inset-x-4 max-md:bottom-[calc(16px+env(safe-area-inset-bottom))] max-md:min-h-12 max-md:shadow-panel">{t.export.open}</button>
+          <button type="button" onClick={onExport} className="max-md:hidden ml-auto min-h-11 px-4 rounded-pill bg-bone text-ink press">{t.export.open}</button>
         )}
       </div>
       {!hasModel ? (
@@ -47,6 +47,8 @@ export function PreviewPanel({ classes, classify, cameraBusy, onExport }: {
               ? <p className="mt-4 text-fog leading-[1.45]">{t.preview.cameraInCapture}</p>
               : <WebcamPreview classes={classes} classify={classify} on={cameraOn} onToggle={() => setCameraOn((v) => !v)} />
             : <FilePreview classes={classes} classify={classify} />}
+          {/* Phones: at the end of the panel, in the flow: a pinned button covered the results (UI-SPEC §4.7). */}
+          <button type="button" onClick={onExport} className="md:hidden mt-5 w-full min-h-12 rounded-pill bg-bone text-ink press">{t.export.open}</button>
         </>
       )}
     </section>

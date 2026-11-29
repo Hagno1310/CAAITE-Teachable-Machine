@@ -80,7 +80,7 @@ Trên mobile, S1 là stepper: **① Thu mẫu → ② Huấn luyện → ③ Ch�
 **< 768 px:** stepper 1 cột (§2).
 
 ### 4.2 Menu Dự án
-Gồm: Mới · Mở… · Lưu (Ctrl+S) · Lưu thành… · Xuất mô hình… Khi còn thay đổi chưa lưu, tên dự án có dấu chấm "•".
+Gồm: Mới · Mở… · Lưu (Ctrl+S) · Lưu thành… · Xuất mô hình… Khi còn thay đổi chưa lưu, tên dự án có dấu chấm "•". Bấm tên dự án để đổi tên (như tên lớp: Enter/bỏ chọn là lưu, Esc là huỷ, để trống thì giữ tên cũ); đổi tên cũng là thay đổi chưa lưu, và lần lưu sau hỏi chỗ lưu với tên mới.
 
 ### 4.3 Thẻ lớp
 | Phần tử | Hành vi |
@@ -132,7 +132,7 @@ Riêng **Audio**: thay khung webcam bằng spectrogram chạy ngang; nút "Ghi 5
 ### 4.7 Mobile stepper
 - Bước ① liệt kê các thẻ lớp. Khung thu mẫu mở dạng **bottom sheet** cao 90%, vì camera cần khung lớn.
 - Bước ② là panel Huấn luyện chiếm toàn màn hình. Huấn luyện xong hiện nút "Tiếp: Chạy thử".
-- Bước ③ là panel Chạy thử, có nút Xuất mô hình cố định ở dưới.
+- Bước ③ là panel Chạy thử; nút Xuất mô hình rộng hết panel, nằm cuối panel (không ghim cố định: ghim thì che kết quả nhận biết).
 - Thanh bước có ✓ cho bước đã xong. Bước ③ bị khoá cho đến khi có mô hình.
 - Chuyển bước: trượt ngang 320 ms. Khi bật reduced-motion thì chỉ mờ dần 200 ms.
 

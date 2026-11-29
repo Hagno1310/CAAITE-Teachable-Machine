@@ -64,17 +64,12 @@ test.describe('phone (390 px)', () => {
     const preview = page.getByRole('region', { name: 'Chạy thử' });
     await expect(preview).toBeVisible();
     await expect(step(/Chạy thử/)).toHaveAttribute('aria-current', 'step');
-    // The export action stays in reach at the bottom of the screen (UI-SPEC §4.7).
+    // Export closes the panel, in the flow: a pinned button covered the results (UI-SPEC §4.7).
     const exp = preview.getByRole('button', { name: 'Xuất mô hình' });
-    await exp.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})))); // the step slides in
-    const box = (await exp.boundingBox())!;
-    expect(box.y + box.height).toBeGreaterThan(844 - 100);
-    expect(box.y + box.height).toBeLessThanOrEqual(844);
     await expect(preview.getByTestId('confidence')).toHaveCount(2, { timeout: 30_000 });
-    // Scrolled to the end, nothing hides under the pinned button.
-    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight }));
+    expect(await exp.evaluate((b) => getComputedStyle(b).position)).not.toBe('fixed');
     const last = (await preview.getByTestId('confidence').last().boundingBox())!;
-    expect(last.y + last.height).toBeLessThanOrEqual((await exp.boundingBox())!.y);
+    expect((await exp.boundingBox())!.y).toBeGreaterThanOrEqual(last.y + last.height);
     await expectTouchTargets(page, '③');
     await expectNoHScroll(page, '③');
     await page.screenshot({ path: 'test-results/screens/stepper-3-390.png' });

@@ -53,6 +53,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
   const className = useCallback((n: number) => fmt(t.workspace.className, { n }), [t]);
   const [project, update] = useReducer(apply, undefined, () => (opened ? { type, classes: [] } : createProject(type, className)));
   const [name, setName] = useState(opened?.name ?? t.project.untitled);
+  const savedName = useRef(name); // a rename is an unsaved change too
   const target = useRef<SaveTarget | undefined>(opened?.target);
   const [opening, setOpening] = useState<{ done: number; total: number } | null>(opened ? { done: 0, total: 0 } : null);
   // A pending "leave": after Save, an action that needs a fresh click (a file picker) is not run automatically —
@@ -141,6 +142,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
         update(() => fresh);
         target.current = undefined;
         setName(t.project.untitled);
+        savedName.current = t.project.untitled;
         saved.current = { project: fresh, settings: DEFAULT_SETTINGS[type], model: null };
         setSettings(DEFAULT_SETTINGS[type]);
         setOpening(null);
@@ -327,7 +329,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
 
   const training = train.status === 'training';
   const status = model ? modelStatus(trainedProject.current, project) : 'none';
-  const dirty = !opening && (project !== saved.current.project || settings !== saved.current.settings || model !== saved.current.model);
+  const dirty = !opening && (project !== saved.current.project || settings !== saved.current.settings || model !== saved.current.model || name !== savedName.current);
 
   /** FR-PRJ-003/008: returns true when saved; on failure the data stays in the app and the user is told why. */
   async function save(as: boolean): Promise<boolean> {
@@ -342,6 +344,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
       const newName = where.handle ? where.name.replace(/\.tmc$/i, '') : name;
       if (where.handle) target.current = where;
       setName(newName);
+      savedName.current = newName;
       saved.current = { project, settings, model };
       pushToast({ message: fmt(t.project.saved, { name: newName }) });
       return true;
@@ -439,8 +442,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
       })
     : null;
 
-  // Phone stepper (UI-SPEC §4.7). No fill-forwards on the step animation: a filled transform makes the column the
-  // containing block of the fixed Export button. ③ needs a model; it falls back to ② when the model goes away.
+  // Phone stepper (UI-SPEC §4.7). ③ needs a model; it falls back to ② when the model goes away.
   const previewLocked = !model;
   useEffect(() => { if (previewLocked && step === 3) setStep(2); }, [previewLocked, step]);
   const goTo = (s: Step) => { setCaptureFor(null); setStep(s); window.scrollTo({ top: 0 }); };
@@ -479,8 +481,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
           sticky and vertically centred, joined by FlowConnectors. 768–1023px: classes | Training above Preview.
           < 768px: one step at a time. */}
       <main ref={mainRef} className={`relative flex-1 w-full p-3 sm:p-6 lg:px-10 lg:py-0 grid gap-3 sm:gap-4 lg:gap-x-12 xl:gap-x-20 2xl:gap-x-28 lg:justify-center items-start
-        grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:max-lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(300px,440px)_minmax(220px,280px)_minmax(300px,420px)]
-        ${step === 3 && classMeta ? 'max-md:pb-[calc(88px+env(safe-area-inset-bottom))]' : ''}`}>
+        grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:max-lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(300px,440px)_minmax(220px,280px)_minmax(300px,420px)]`}>
         <FlowConnectors container={mainRef} classes={project.classes} training={training}
           trained={!training && status === 'current'} />
         <div className={`relative grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4 md:max-lg:row-span-2 lg:py-6 lg:min-h-[calc(100dvh-48px)] lg:content-center ${shown(1)}`}>
@@ -570,14 +571,22 @@ export function Workspace({ type, opened, onExit, onOpen }: {
   );
 }
 
-/** Tap the project name to rename it (Android has no Save-as dialog to name it). Enter/blur saves, Esc cancels, empty keeps the old name. */
+/** Tap the project name to rename it (Android has no Save-as dialog to name it). Same rules as a class name (ClassCard):
+ * Enter/blur saves, Esc cancels, empty keeps the old name. */
 function ProjectName({ name, dirty, disabled, onRename }: { name: string; dirty: boolean; disabled: boolean; onRename: (n: string) => void }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => { const n = draft?.trim(); if (n && n !== name) onRename(n); setDraft(null); };
+  const cancelled = useRef(false); // Esc unmounts the input, which fires blur: that blur must not save
+  useEffect(() => { if (disabled) setDraft(null); }, [disabled]);
+  const commit = () => {
+    if (cancelled.current) return;
+    const n = draft?.trim();
+    if (n && n !== name) onRename(n);
+    setDraft(null);
+  };
   if (draft === null) {
     return (
-      <button type="button" disabled={disabled} onClick={() => setDraft(name)} title={t.project.rename} aria-label={t.project.rename}
+      <button type="button" disabled={disabled} onClick={() => { cancelled.current = false; setDraft(name); }} title={t.project.rename}
         className="max-w-full min-h-11 px-1 -mx-1 rounded-xs text-left truncate hover:bg-white/5 disabled:hover:bg-transparent">
         {dirty ? `${name} •` : name}
       </button>
@@ -587,7 +596,7 @@ function ProjectName({ name, dirty, disabled, onRename }: { name: string; dirty:
     <input autoFocus value={draft} aria-label={t.project.nameLabel} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === 'Enter') commit();
-        if (e.key === 'Escape') { e.stopPropagation(); setDraft(null); } // unmounts before blur fires
+        if (e.key === 'Escape') { e.stopPropagation(); cancelled.current = true; setDraft(null); }
       }}
       className="w-full min-h-11 px-2 rounded-xs bg-charcoal outline-none ring-[1.5px] ring-ring-blue/60" />
   );
