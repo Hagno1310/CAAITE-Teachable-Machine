@@ -22,9 +22,13 @@ await page.evaluate(async (src) => {
   window.master = master;
 }, svg);
 
+/** Logo width as a share of the icon, and its rightward nudge. Tune by eye on the launcher (calibration knobs). */
+const SCALE = { exe: 0.7, rounded: 0.64, round: 0.6, adaptive: 0.46 };
+const OPTICAL_SHIFT = 0.035;
+
 /** size px square on white, logo `scale` of the width; shape: square, circle or rounded. */
 async function render(path, size, scale, shape = 'square') {
-  const url = await page.evaluate(({ size, scale, shape }) => {
+  const url = await page.evaluate(({ size, scale, shape, shift }) => {
     const c = document.createElement('canvas');
     c.width = c.height = size;
     const g = c.getContext('2d');
@@ -36,21 +40,22 @@ async function render(path, size, scale, shape = 'square') {
     g.fill();
     const m = window.master;
     const w = size * scale, h = (w * m.height) / m.width;
-    g.drawImage(m, (size - w) / 2, (size - h) / 2, w, h);
+    // The mark is heavier on the left (the swoosh): nudge it right so it looks centred (OPTICAL_SHIFT of the size).
+    g.drawImage(m, (size - w) / 2 + size * shift, (size - h) / 2, w, h);
     return c.toDataURL('image/png');
-  }, { size, scale, shape });
+  }, { size, scale, shape, shift: OPTICAL_SHIFT });
   writeFileSync(path, Buffer.from(url.split(',')[1], 'base64'));
 }
 
 mkdirSync('assets/icons/android', { recursive: true });
-await render('assets/icons/icon.png', 512, 0.8, 'rounded');
+await render('assets/icons/icon.png', 512, SCALE.exe, 'rounded');
 for (const [d, n] of Object.entries({ mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 })) {
   const dir = `assets/icons/android/mipmap-${d}`;
   mkdirSync(dir, { recursive: true });
-  await render(`${dir}/ic_launcher.png`, n, 0.74, 'rounded');
-  await render(`${dir}/ic_launcher_round.png`, n, 0.7, 'circle');
+  await render(`${dir}/ic_launcher.png`, n, SCALE.rounded, 'rounded');
+  await render(`${dir}/ic_launcher_round.png`, n, SCALE.round, 'circle');
   // Adaptive icon: 108dp canvas on the white ic_launcher_background; only the centre 66dp is always visible.
-  await render(`${dir}/ic_launcher_foreground.png`, n * 2.25, 0.52);
+  await render(`${dir}/ic_launcher_foreground.png`, n * 2.25, SCALE.adaptive);
 }
 await browser.close();
 console.log('icons written to assets/icons/');

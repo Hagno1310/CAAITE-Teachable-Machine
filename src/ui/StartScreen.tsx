@@ -17,7 +17,7 @@ export function StartScreen({ onCreate, onOpen, onOpenSettings }: { onCreate: (t
   }
   return (
     <div className="min-h-full flex flex-col">
-      <TopBar title={t.app.name} action={<IconButton label={t.settings.open} onClick={onOpenSettings}><SettingsIcon /></IconButton>} />
+      <TopBar title={<img src={`${import.meta.env.BASE_URL}favicon.svg`} alt={t.app.name} width={38} height={28} className="block h-7 w-auto" />} action={<IconButton label={t.settings.open} onClick={onOpenSettings}><SettingsIcon /></IconButton>} />
       <main className="w-full max-w-[1080px] mx-auto px-4 sm:px-8 pt-12 sm:pt-24 pb-16 flex-1">
         <h1 className="text-[32px] leading-[1.1] tracking-[-0.64px] sm:text-display font-normal max-w-[16ch] text-balance motion-safe:animate-rise">{t.start.title}</h1>
         <p className="mt-4 text-base sm:text-subheading text-muted max-w-[52ch] text-pretty motion-safe:animate-rise">{t.start.subtitle}</p>
