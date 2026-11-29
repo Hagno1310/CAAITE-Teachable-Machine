@@ -2,17 +2,22 @@ import { useEffect, useRef, useState } from 'react';
 import { smoothTowards } from '../core/smoothing';
 import { CameraView } from './CameraView';
 import { useI18n } from './i18n/I18nProvider';
+import type { Keypoint } from '../core/project';
 import { classColor, grabFrame, IMAGE_ACCEPT, imageFileToCanvas, thumbnail } from './imageInput';
+import { PersonOverlay, type Person } from './KeypointsOverlay';
 import { useCamera } from './useCamera';
 
 export type ClassMeta = { id: string; name: string; color: number };
 type Source = 'webcam' | 'file';
 const PREDICT_INTERVAL_MS = 1000 / 15;
 
+/** Confidences in `classes` order; Pose also returns the detected person (null: nobody in the frame). */
+export type Classify = (frame: HTMLCanvasElement) => Promise<{ values: number[]; keypoints?: Keypoint[] | null }>;
+
 /** Preview (UI-SPEC §4.6). `classify` returns confidences in `classes` order; null classes = no model yet. */
 export function PreviewPanel({ classes, classify, cameraBusy, onExport }: {
   classes: ClassMeta[] | null;
-  classify: (frame: HTMLCanvasElement) => Promise<number[]>;
+  classify: Classify;
   /** A class card is capturing: one camera opener at a time (exclusive on Android). */
   cameraBusy: boolean;
   onExport: () => void;
@@ -55,10 +60,11 @@ export function PreviewPanel({ classes, classify, cameraBusy, onExport }: {
   );
 }
 
-function WebcamPreview({ classes, classify, on, onToggle }: { classes: ClassMeta[]; classify: (f: HTMLCanvasElement) => Promise<number[]>; on: boolean; onToggle: () => void }) {
+function WebcamPreview({ classes, classify, on, onToggle }: { classes: ClassMeta[]; classify: Classify; on: boolean; onToggle: () => void }) {
   const { t } = useI18n();
   const [flip, setFlip] = useState(true);
   const [shown, setShown] = useState<number[]>([]);
+  const [person, setPerson] = useState<Person>(undefined);
   const cam = useCamera(on);
   const live = on && cam.status.kind === 'live';
   const run = useRef(classify);
@@ -79,7 +85,7 @@ function WebcamPreview({ classes, classify, on, onToggle }: { classes: ClassMeta
       if (!inflight && now - lastStart >= PREDICT_INTERVAL_MS && v && v.videoWidth > 0) {
         inflight = true;
         lastStart = now;
-        run.current(grabFrame(v, flip)).then((p) => { target = p; }, () => {}).finally(() => { inflight = false; });
+        run.current(grabFrame(v, flip)).then((p) => { target = p.values; setPerson(p.keypoints); }, () => {}).finally(() => { inflight = false; });
       }
       if (target.length) {
         const next = smoothTowards(current, target);
@@ -97,23 +103,23 @@ function WebcamPreview({ classes, classify, on, onToggle }: { classes: ClassMeta
         className="mb-3 min-h-11 px-4 rounded-pill bg-tint/5 hover:bg-tint/10 press">
         {on ? t.preview.cameraOff : t.preview.cameraOn}
       </button>
-      {on ? <CameraView cam={cam} flip={flip} onFlip={() => setFlip((f) => !f)} /> : <p className="text-muted">{t.preview.cameraIsOff}</p>}
+      {on ? <CameraView cam={cam} flip={flip} onFlip={() => setFlip((f) => !f)} overlay={<PersonOverlay person={person} color={topColor(classes, shown)} />} /> : <p className="text-muted">{t.preview.cameraIsOff}</p>}
       {live && shown.length === classes.length && <Bars classes={classes} values={shown} />}
     </div>
   );
 }
 
-function FilePreview({ classes, classify }: { classes: ClassMeta[]; classify: (f: HTMLCanvasElement) => Promise<number[]> }) {
+function FilePreview({ classes, classify }: { classes: ClassMeta[]; classify: Classify }) {
   const { t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
-  const [state, setState] = useState<{ busy: boolean; error: boolean; image?: string; values?: number[] }>({ busy: false, error: false });
+  const [state, setState] = useState<{ busy: boolean; error: boolean; image?: string; values?: number[]; keypoints?: Keypoint[] | null }>({ busy: false, error: false });
 
   async function onFile(file: File) {
     setState((s) => ({ ...s, busy: true, error: false }));
     try {
       const canvas = await imageFileToCanvas(file);
       if (!canvas) throw new Error('unsupported');
-      setState({ busy: false, error: false, image: thumbnail(canvas), values: await classify(canvas) });
+      setState({ busy: false, error: false, image: thumbnail(canvas), ...(await classify(canvas)) });
     } catch {
       setState((s) => ({ ...s, busy: false, error: true }));
     }
@@ -130,13 +136,20 @@ function FilePreview({ classes, classify }: { classes: ClassMeta[]; classify: (f
       {state.error && <p role="alert" className="mt-3 text-danger">{t.preview.badFile}</p>}
       {state.image && state.values?.length === classes.length && (
         <div className="mt-4 flex flex-wrap gap-4 items-start">
-          <img src={state.image} alt={t.preview.inputAlt} width={112} height={112} className="size-28 rounded-sm object-cover bg-raised" />
+          <div className="relative size-28 shrink-0 overflow-hidden rounded-sm">
+            <img src={state.image} alt={t.preview.inputAlt} width={112} height={112} className="size-full object-cover bg-raised" />
+            <PersonOverlay person={state.keypoints} color={topColor(classes, state.values)} small />
+          </div>
           <div className="flex-1 min-w-[220px]"><Bars classes={classes} values={state.values} /></div>
         </div>
       )}
     </>
   );
 }
+
+/** Keypoints colour in preview: the class the model currently picks (accent until there are confidences). */
+const topColor = (classes: ClassMeta[], values: number[] | undefined) =>
+  values?.length ? classColor(classes[values.indexOf(Math.max(...values))]?.color ?? 1) : 'var(--color-accent)';
 
 function Bars({ classes, values }: { classes: ClassMeta[]; values: number[] }) {
   const { t } = useI18n();

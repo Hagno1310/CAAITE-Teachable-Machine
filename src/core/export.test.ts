@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { predict, trainClassifier, DEFAULT_SETTINGS } from './classifier';
 import { loadImageEmbedder, type Embedder } from './embedder';
-import { exportTfjsPackage } from './export';
+import { exportPosePackage, exportTfjsPackage } from './export';
 import type { ClassDef, Project } from './project';
 import { seededRandom } from './training';
 
@@ -61,4 +61,30 @@ describe('exportTfjsPackage (FR-EXP-001/002)', () => {
     expect(typeof meta.timeStamp).toBe('string');
     model.dispose();
   }, 60_000);
+});
+
+describe('exportPosePackage (#13, FR-EXP-002)', () => {
+  it('is the head alone on PoseNet features, with the metadata @teachablemachine/pose reads', async () => {
+    const dim = 17 * 17 * 51;
+    const feat = (c: number) => Float32Array.from({ length: dim }, (_, i) => c + (i % 7) / 100);
+    const pc = (id: string, c: number): ClassDef => ({ id, name: id, color: 1, enabled: true, samples: Array.from({ length: 6 }, (_, i) => ({ id: `${id}${i}`, thumb: '', embedding: feat(c) })) });
+    const project: Project = { type: 'pose', classes: [pc('up', 0), pc('down', 1)] };
+    const model = await trainClassifier(project, { ...DEFAULT_SETTINGS.pose, epochs: 3 }, { random: seededRandom(2) });
+    const pkg = await exportPosePackage(model, ['Giơ tay', 'Hạ tay']);
+
+    const json = JSON.parse(pkg['model.json']);
+    const loaded = await tf.loadLayersModel(tf.io.fromMemory({ modelTopology: json.modelTopology, weightSpecs: json.weightsManifest[0].weights, weightData: pkg['weights.bin'] }));
+    expect(loaded.inputs[0].shape).toEqual([null, dim]);
+    // CustomPoseNet.predict(): tf.tensor([posenetOutput]) straight into the model.
+    const probe = feat(0.4);
+    const out = tf.tidy(() => loaded.predict(tf.tensor([Array.from(probe)])) as tf.Tensor);
+    const lib = Array.from(await out.data());
+    out.dispose();
+    (await predict(model, probe)).forEach((v, k) => expect(Math.abs(v - lib[k])).toBeLessThan(1e-5));
+
+    const meta = JSON.parse(pkg['metadata.json']);
+    expect(meta).toMatchObject({ packageName: '@teachablemachine/pose', labels: ['Giơ tay', 'Hạ tay'], modelName: 'tm-my-pose-model',
+      modelSettings: { posenet: { architecture: 'MobileNetV1', outputStride: 16, inputResolution: 257, multiplier: 0.75 } } });
+    model.dispose(); loaded.dispose();
+  });
 });

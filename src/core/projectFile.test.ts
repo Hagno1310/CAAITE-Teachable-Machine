@@ -52,6 +52,35 @@ describe('project file round trip (FR-PRJ-003/004, ADR-0004)', () => {
   });
 });
 
+describe('pose keypoints (#13)', () => {
+  const kp = Array.from({ length: 17 }, (_, i) => ({ x: 10 + i, y: 200 - i, score: 0.5 + i / 100 }));
+  const pose = () => fileWith({ projectType: 'pose', classes: [
+    { id: 'c1', name: 'Giơ tay', color: 1, enabled: true, samples: [{ id: 's1', jpeg: jpeg(1), keypoints: kp }, { id: 's2', jpeg: jpeg(2) }] },
+  ] });
+
+  it('keeps the keypoints of each sample (and their absence) through save and open', () => {
+    const r = readProjectFile(writeProjectFile(pose(), '0.1.0'));
+    if (!r.ok) throw new Error(r.error);
+    const [s1, s2] = r.file.classes[0].samples;
+    s1.keypoints!.forEach((k, i) => {
+      expect(k.x).toBeCloseTo(kp[i].x, 1);
+      expect(k.y).toBeCloseTo(kp[i].y, 1);
+      expect(k.score).toBeCloseTo(kp[i].score, 3);
+    });
+    expect(s2.keypoints).toBeUndefined();
+  });
+
+  it('refuses keypoints that are not 17 finite (x, y, score) triples', () => {
+    const files = unzipSync(writeProjectFile(pose(), '0.1.0'));
+    expect(Object.keys(files)).toContain('samples/c1/s1.json'); // ADR-0004: next to its image
+    expect(Object.keys(files)).not.toContain('samples/c1/s2.json');
+    files['samples/c1/s1.json'] = strToU8('[1, 2, 3]');
+    expect(readProjectFile(zipSync(files))).toEqual({ ok: false, error: 'corrupt' });
+    files['samples/c1/s1.json'] = strToU8('not json');
+    expect(readProjectFile(zipSync(files))).toEqual({ ok: false, error: 'corrupt' });
+  });
+});
+
 const zipOf = (files: Record<string, Uint8Array>) => zipSync(files);
 const manifest = (m: object) => strToU8(JSON.stringify(m));
 

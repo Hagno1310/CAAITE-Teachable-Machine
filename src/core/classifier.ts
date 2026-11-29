@@ -44,7 +44,7 @@ export async function trainClassifier(project: Project, settings: TrainingSettin
   });
 
   const toTensors = (rows: [Float32Array, number][]) => tf.tidy(() => [
-    tf.tensor2d(rows.map(([e]) => Array.from(e)), [rows.length, dim]),
+    tf.tensor2d(flatten(rows.map(([e]) => e), dim), [rows.length, dim]),
     tf.oneHot(tf.tensor1d(rows.map(([, l]) => l), 'int32'), classes.length).toFloat(),
   ] as const);
 
@@ -137,4 +137,11 @@ export async function serializeHead(model: TrainedModel): Promise<HeadArtifacts>
 export async function loadHead(artifacts: HeadArtifacts, classIds: string[]): Promise<TrainedModel> {
   const head = await tf.loadLayersModel(tf.io.fromMemory(artifacts));
   return { classIds, head, dispose: () => head.dispose() };
+}
+
+/** One flat buffer: Pose features are 14 739 floats per sample, so no per-row JS arrays. */
+function flatten(rows: Float32Array[], dim: number): Float32Array {
+  const out = new Float32Array(rows.length * dim);
+  for (let i = 0; i < rows.length; i++) out.set(rows[i], i * dim);
+  return out;
 }

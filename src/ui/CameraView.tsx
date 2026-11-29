@@ -1,14 +1,17 @@
+import type { ReactNode } from 'react';
 import { cameraNames } from './camera';
 import { useI18n } from './i18n/I18nProvider';
 import { FlipIcon } from './icons';
 import type { useCamera } from './useCamera';
 
 /** Square camera view with permission/device states (FR-DEV-001/002) and camera controls (FR-SMP-003). */
-export function CameraView({ cam, flip, recording = false, onFlip }: {
+export function CameraView({ cam, flip, recording = false, onFlip, overlay }: {
   cam: ReturnType<typeof useCamera>;
   flip: boolean;
   recording?: boolean;
   onFlip: () => void;
+  /** Drawn over the live picture in frame coordinates (Pose keypoints, FR-PRV-005). */
+  overlay?: ReactNode;
 }) {
   const { t } = useI18n();
   const { status } = cam;
@@ -18,6 +21,7 @@ export function CameraView({ cam, flip, recording = false, onFlip }: {
         <video ref={cam.videoRef} muted playsInline aria-label={t.webcam.video}
           className={`size-full object-cover transition-opacity duration-[var(--dur-base)] ${status.kind === 'live' ? 'opacity-100' : 'opacity-0'}`}
           style={flip ? { transform: 'scaleX(-1)' } : undefined} />
+        {status.kind === 'live' && overlay}
         {recording && <span className="absolute top-3 left-3 size-2 rounded-full bg-danger motion-safe:animate-pulse" aria-hidden="true" />}
         {status.kind === 'requesting' && (
           <p role="status" className="absolute inset-0 grid place-items-center p-4 text-center text-muted motion-safe:animate-pulse">{t.webcam.requesting}</p>

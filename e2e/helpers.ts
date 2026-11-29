@@ -1,4 +1,5 @@
 import { test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 /** Design-gate screenshot path, one folder per project (dark / light) so the themes do not overwrite each other. */
 export const shot = (name: string) => `test-results/screens/${test.info().project.name}/${name}`;
@@ -36,4 +37,21 @@ export async function expectNoHScroll(page: Page, label: string) {
       .slice(0, 8);
   });
   if (offenders.length) throw new Error(`horizontal scroll ${label}:\n${offenders.join('\n')}`);
+}
+
+/** Square crops of a fixture photo (e2e/fixtures, public domain) at horizontal offsets 0..1 — distinct samples of one pose. */
+export async function poseCrops(page: Page, fixture: 'pose-arms-up' | 'pose-arms-down', offsets: number[], prefix: string = fixture) {
+  const b64 = readFileSync(new URL(`./fixtures/${fixture}.jpg`, import.meta.url)).toString('base64');
+  const data = await page.evaluate(async ({ b64, offsets }) => {
+    const img = new Image();
+    img.src = `data:image/jpeg;base64,${b64}`;
+    await img.decode();
+    const s = Math.min(img.width, img.height);
+    return offsets.map((fx) => {
+      const c = Object.assign(document.createElement('canvas'), { width: 224, height: 224 });
+      c.getContext('2d')!.drawImage(img, (img.width - s) * fx, (img.height - s) * fx, s, s, 0, 0, 224, 224);
+      return c.toDataURL('image/png').split(',')[1];
+    });
+  }, { b64, offsets });
+  return data.map((d, i) => ({ name: `${prefix}-${i}.png`, mimeType: 'image/png', buffer: Buffer.from(d, 'base64') }));
 }

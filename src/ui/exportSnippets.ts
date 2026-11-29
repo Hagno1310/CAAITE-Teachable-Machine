@@ -1,11 +1,70 @@
 // Code snippets for the exported TF.js package (FR-EXP-003).
-// Adapted from googlecreativelab/teachablemachine-community snippets/markdown/image/tensorflowjs (Apache-2.0):
+// Adapted from googlecreativelab/teachablemachine-community snippets/markdown/{image,pose}/tensorflowjs (Apache-2.0):
 // library versions are pinned to the ones our compatibility test uses, and the model URL points at the
 // unzipped package next to the HTML file instead of a hosted model.
 
 export const SNIPPET_SOURCE = 'github.com/googlecreativelab/teachablemachine-community';
 
 export const SNIPPETS = {
+  pose: `<div>Teachable Machine Pose Model</div>
+<button type="button" onclick="init()">Start</button>
+<div><canvas id="canvas"></canvas></div>
+<div id="label-container"></div>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8.6/dist/teachablemachine-pose.min.js"></script>
+<script type="text/javascript">
+    // Unzip tm-my-pose-model.zip into a folder "my_model" next to this file,
+    // then serve the folder over http (e.g. "npx serve"); browsers block file:// fetches.
+    // PoseNet itself is downloaded by the library, so this page needs the internet.
+    const URL = "./my_model/";
+    let model, webcam, ctx, labelContainer, maxPredictions;
+
+    async function init() {
+        model = await tmPose.load(URL + "model.json", URL + "metadata.json");
+        maxPredictions = model.getTotalClasses();
+
+        const size = 200;
+        const flip = true; // whether to flip the webcam
+        webcam = new tmPose.Webcam(size, size, flip); // width, height, flip
+        await webcam.setup(); // request access to the webcam
+        await webcam.play();
+        window.requestAnimationFrame(loop);
+
+        const canvas = document.getElementById("canvas");
+        canvas.width = size; canvas.height = size;
+        ctx = canvas.getContext("2d");
+        labelContainer = document.getElementById("label-container");
+        for (let i = 0; i < maxPredictions; i++) {
+            labelContainer.appendChild(document.createElement("div"));
+        }
+    }
+
+    async function loop() {
+        webcam.update();
+        await predict();
+        window.requestAnimationFrame(loop);
+    }
+
+    async function predict() {
+        // 1. PoseNet finds the person, 2. the model classifies its output.
+        const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
+        const prediction = await model.predict(posenetOutput);
+        for (let i = 0; i < maxPredictions; i++) {
+            labelContainer.childNodes[i].innerHTML =
+                prediction[i].className + ": " + prediction[i].probability.toFixed(2);
+        }
+        drawPose(pose);
+    }
+
+    function drawPose(pose) {
+        ctx.drawImage(webcam.canvas, 0, 0);
+        if (pose) {
+            const minPartConfidence = 0.5;
+            tmPose.drawKeypoints(pose.keypoints, minPartConfidence, ctx);
+            tmPose.drawSkeleton(pose.keypoints, minPartConfidence, ctx);
+        }
+    }
+</script>`,
   javascript: `<div>Teachable Machine Image Model</div>
 <button type="button" onclick="init()">Start</button>
 <div id="webcam-container"></div>
@@ -104,3 +163,9 @@ export const SNIPPETS = {
 } as const;
 
 export type SnippetKind = keyof typeof SNIPPETS;
+
+/** Tabs per project type: @teachablemachine/pose has no ml5 (p5.js) snippet. */
+export const SNIPPET_TABS: Record<'image' | 'pose', { kind: SnippetKind; label: string }[]> = {
+  image: [{ kind: 'javascript', label: 'JavaScript' }, { kind: 'p5js', label: 'p5.js' }],
+  pose: [{ kind: 'pose', label: 'JavaScript' }],
+};

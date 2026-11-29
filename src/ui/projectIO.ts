@@ -5,6 +5,7 @@ import { INPUT_SIZE } from '../core/image';
 import type { Project } from '../core/project';
 import { FILE_EXT, readProjectFile, type ProjectFile, type StoredClass } from '../core/projectFile';
 import type { ModelStatus } from '../core/training';
+import type { Features } from './extractor';
 import { openFile, type SaveTarget } from '../platform/files';
 
 /** A project file that was just read, waiting to be opened in a workspace. */
@@ -27,7 +28,7 @@ export async function toProjectFile(project: Project, settings: TrainingSettings
     settings,
     classes: project.classes.map((c) => ({
       id: c.id, name: c.name, color: c.color, enabled: c.enabled,
-      samples: c.samples.map((s) => ({ id: s.id, jpeg: dataUrlToBytes(s.thumb) })),
+      samples: c.samples.map((s) => ({ id: s.id, jpeg: dataUrlToBytes(s.thumb), ...(s.keypoints ? { keypoints: s.keypoints } : {}) })),
     })),
     model: model ? { classIds: model.classIds, stale: status === 'stale', artifacts: await serializeHead(model) } : null,
   };
@@ -36,7 +37,7 @@ export async function toProjectFile(project: Project, settings: TrainingSettings
 /** Decodes the stored JPEGs and recomputes every embedding (ADR-0004), reporting progress per sample. */
 export async function fromProjectFile(
   file: ProjectFile,
-  embed: (canvas: HTMLCanvasElement) => Promise<Float32Array>,
+  extract: (canvas: HTMLCanvasElement) => Promise<Features>,
   onProgress: (done: number, total: number) => void,
   isCancelled: () => boolean,
 ): Promise<{ project: Project; model: TrainedModel | null } | null> {
@@ -52,7 +53,10 @@ export async function fromProjectFile(
       const canvas = Object.assign(document.createElement('canvas'), { width: INPUT_SIZE, height: INPUT_SIZE });
       canvas.getContext('2d')!.drawImage(bitmap, 0, 0, INPUT_SIZE, INPUT_SIZE);
       bitmap.close();
-      samples.push({ id: s.id, thumb: bytesToDataUrl(s.jpeg), embedding: await embed(canvas) });
+      const { embedding, keypoints } = await extract(canvas);
+      // Pose: a saved sample always stays; its saved person stands in when it is not found again (#13).
+      const person = keypoints ?? s.keypoints;
+      samples.push({ id: s.id, thumb: bytesToDataUrl(s.jpeg), embedding, ...(person ? { keypoints: person } : {}) });
       onProgress(++done, total);
       await tf.nextFrame();
     }

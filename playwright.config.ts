@@ -17,7 +17,7 @@ export default defineConfig({
   // #19: everything runs in Dark; every spec with design-gate screens (and the theme switch) also runs in Light.
   projects: [
     { name: 'dark', use: { colorScheme: 'dark' } },
-    { name: 'light', use: { colorScheme: 'light' }, testMatch: /(start|flow|classes|image-project|insights|mobile|theme|webcam|autosave|compat|project-file)\.spec\.ts/ },
+    { name: 'light', use: { colorScheme: 'light' }, testMatch: /(start|flow|classes|image-project|insights|mobile|theme|webcam|autosave|compat|project-file|pose)\.spec\.ts/ },
   ],
   webServer: { command: 'npm run build && npm run preview', url: 'http://localhost:4173', reuseExistingServer: !process.env.CI, timeout: 120_000 },
 });

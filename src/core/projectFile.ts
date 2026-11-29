@@ -2,7 +2,7 @@
 // Embeddings are never stored — they are recomputed on open. Reading treats the file as untrusted input.
 import { strFromU8, strToU8, zipSync } from 'fflate';
 import { DEFAULT_SETTINGS, type HeadArtifacts, type TrainingSettings } from './classifier';
-import { CLASS_COLORS } from './project';
+import { CLASS_COLORS, type Keypoint } from './project';
 import { PROJECT_TYPES, type ProjectType } from './projectTypes';
 import { validateSettings } from './settings';
 import { safeUnzip, ZIP_LIMITS, type ZipLimits } from './zipSafety';
@@ -12,7 +12,8 @@ export const FILE_EXT = 'tmc';
 /** FR-SMP-006 / NFR-SEC-003 limits, checked on the zip directory before anything is extracted. */
 export const LIMITS = ZIP_LIMITS;
 
-export type StoredSample = { id: string; jpeg: Uint8Array };
+/** keypoints: Pose samples only (#13), in sample-image pixels. */
+export type StoredSample = { id: string; jpeg: Uint8Array; keypoints?: Keypoint[] };
 export type StoredClass = { id: string; name: string; color: number; enabled: boolean; samples: StoredSample[] };
 export type StoredModel = { classIds: string[]; stale: boolean; artifacts: HeadArtifacts };
 export type ProjectFile = { projectType: ProjectType; settings: TrainingSettings; classes: StoredClass[]; model: StoredModel | null };
@@ -21,6 +22,7 @@ export type ReadError = 'corrupt' | 'newer' | 'unsafe' | 'tooLarge';
 export type ReadResult = { ok: true; file: ProjectFile } | { ok: false; error: ReadError };
 
 const samplePath = (classId: string, sampleId: string) => `samples/${classId}/${sampleId}.jpg`;
+const keypointsPath = (classId: string, sampleId: string) => `samples/${classId}/${sampleId}.json`;
 
 export function writeProjectFile(f: ProjectFile, appVersion: string): Uint8Array {
   const files: Record<string, Uint8Array> = {};
@@ -33,7 +35,11 @@ export function writeProjectFile(f: ProjectFile, appVersion: string): Uint8Array
     model: f.model && { classIds: f.model.classIds, stale: f.model.stale },
   };
   files['manifest.json'] = strToU8(JSON.stringify(manifest));
-  for (const c of f.classes) for (const s of c.samples) files[samplePath(c.id, s.id)] = s.jpeg;
+  for (const c of f.classes) for (const s of c.samples) {
+    files[samplePath(c.id, s.id)] = s.jpeg;
+    // Pose (#13, ADR-0004): the person next to its image, flat [x, y, score] × 17. Older readers ignore the file.
+    if (s.keypoints) files[keypointsPath(c.id, s.id)] = strToU8(JSON.stringify(s.keypoints.flatMap((k) => [round(k.x, 1), round(k.y, 1), round(k.score, 3)])));
+  }
   if (f.model) {
     files['model/model.json'] = strToU8(JSON.stringify({ modelTopology: f.model.artifacts.modelTopology, weightSpecs: f.model.artifacts.weightSpecs }));
     files['model/weights.bin'] = new Uint8Array(f.model.artifacts.weightData);
@@ -102,7 +108,13 @@ function build(m: Obj, files: Record<string, Uint8Array>): ReadResult {
     for (const sid of c.samples) {
       const jpeg = typeof sid === 'string' ? files[samplePath(c.id, sid)] : undefined;
       if (!jpeg) return corrupt; // a listed sample is missing
-      samples.push({ id: sid as string, jpeg });
+      const kpFile = files[keypointsPath(c.id, sid as string)];
+      if (!kpFile) { samples.push({ id: sid as string, jpeg }); continue; }
+      let flat: unknown;
+      try { flat = JSON.parse(strFromU8(kpFile)); } catch { return corrupt; }
+      if (!Array.isArray(flat) || flat.length !== 17 * 3 || !flat.every(Number.isFinite)) return corrupt;
+      const keypoints = Array.from({ length: 17 }, (_, i) => ({ x: flat[i * 3] as number, y: flat[i * 3 + 1] as number, score: flat[i * 3 + 2] as number }));
+      samples.push({ id: sid as string, jpeg, keypoints });
     }
     classes.push({ id: c.id, name: c.name, color: c.color as number, enabled: c.enabled, samples });
   }
@@ -140,3 +152,5 @@ function outputUnits(topology: Obj): number {
   const units = isObj(last) && isObj(last.config) ? last.config.units : undefined;
   return typeof units === 'number' ? units : NaN;
 }
+
+const round = (v: number, digits: number) => Math.round(v * 10 ** digits) / 10 ** digits;

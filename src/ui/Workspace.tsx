@@ -1,8 +1,6 @@
 import * as tf from '@tensorflow/tfjs';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, predict, trainClassifier, type TrainedModel, type TrainingSettings } from '../core/classifier';
-import { exportTfjsPackage } from '../core/export';
-import { loadImageEmbedder, type Embedder } from '../core/embedder';
 import * as ops from '../core/classes';
 import { safeFileName } from '../core/fileName';
 import { createProject, newId, type Project } from '../core/project';
@@ -19,6 +17,8 @@ import { isAndroid } from './camera';
 import { NextStep, Stepper, type Step } from './Stepper';
 import { NARROW, useMediaQuery } from './useMediaQuery';
 import { initBackend, switchToWasm, type Backend } from './backend';
+import { loadExtractor, type Extractor } from './extractor';
+import type { Person } from './KeypointsOverlay';
 import { ClassCard, type ImportProgress, type SkipReason } from './ClassCard';
 import { ExportDialog } from './ExportDialog';
 import { FlowConnectors } from './FlowConnectors';
@@ -36,7 +36,6 @@ import { IconButton, TopBar } from './StartScreen';
 import { MAX_TOASTS, Toasts, type ToastState } from './Toast';
 import { TrainPanel, type TrainState } from './TrainPanel';
 
-const MOBILENET_URL = `${import.meta.env.BASE_URL}models/mobilenet_v2_035_224/model.json`;
 
 /** Every change is a pure core operation applied to the latest project (concurrent imports/recording stay safe). */
 const apply = (p: Project, op: (p: Project) => Project) => op(p);
@@ -64,7 +63,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
   const [backend, setBackend] = useState<Backend | null>(null);
   const [settings, setSettings] = useState<TrainingSettings>(opened?.file.settings ?? DEFAULT_SETTINGS[type]);
   const stopper = useRef<AbortController | null>(null);
-  const embedder = useRef<Embedder | null>(null);
+  const extractor = useRef<Extractor | null>(null); // the project type's base model
   const [importState, setImports] = useState<Record<string, ImportProgress>>({});
   const imports = useRef(importState);
   imports.current = importState;
@@ -95,15 +94,15 @@ export function Workspace({ type, opened, onExit, onOpen }: {
   const loadBase = useCallback(async () => {
     const gen = ++loadGen.current;
     setBase('loading');
-    embedder.current?.dispose();
-    embedder.current = null;
+    extractor.current?.dispose();
+    extractor.current = null;
     try {
-      const e = await loadImageEmbedder(MOBILENET_URL);
-      if (gen === loadGen.current && alive.current) { embedder.current = e; setBase('ready'); } else e.dispose();
+      const e = await loadExtractor(type);
+      if (gen === loadGen.current && alive.current) { extractor.current = e; setBase('ready'); } else e.dispose();
     } catch {
       if (gen === loadGen.current && alive.current) setBase('error');
     }
-  }, []);
+  }, [type]);
 
   useEffect(() => {
     alive.current = true;
@@ -116,7 +115,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
       },
       () => alive.current && setBase('error'),
     );
-    return () => { alive.current = false; loadGen.current++; stopper.current?.abort(); embedder.current?.dispose(); embedder.current = null; };
+    return () => { alive.current = false; loadGen.current++; stopper.current?.abort(); extractor.current?.dispose(); extractor.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mount only
 
   // Opening a .tmc (FR-PRJ-004): recompute every feature with the base model, then show the project as saved.
@@ -124,7 +123,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
     if (opened && opening && base === 'error') setOpening(null); // show the base-model error, not an endless overlay
     if (!opened || base !== 'ready' || !opening || opening.total > 0 || opening.done > 0) return;
     let cancelled = false;
-    fromProjectFile(opened.file, embedCanvas, (done, total) => !cancelled && setOpening({ done, total: Math.max(total, 1) }), () => cancelled || !alive.current)
+    fromProjectFile(opened.file, extract, (done, total) => !cancelled && setOpening({ done, total: Math.max(total, 1) }), () => cancelled || !alive.current)
       .then((r) => {
         if (!r || cancelled) { r?.model?.dispose(); return; }
         update(() => r.project);
@@ -172,17 +171,20 @@ export function Workspace({ type, opened, onExit, onOpen }: {
   // What was last saved/opened; anything different is an unsaved change (FR-PRJ-005).
   const saved = useRef<{ project: Project; settings: TrainingSettings; model: TrainedModel | null }>({ project, settings, model: null });
 
-  const embedCanvas = useCallback(async (canvas: HTMLCanvasElement) => {
-    const e = embedder.current;
+  const extract = useCallback(async (canvas: HTMLCanvasElement) => {
+    const e = extractor.current;
     if (!e) throw new Error('base model unavailable');
-    const pixels = tf.browser.fromPixels(canvas);
-    try { return await e.embed(pixels); } finally { pixels.dispose(); }
+    return e.extract(canvas);
   }, []);
 
-  const addSample = useCallback(async (classId: string, canvas: HTMLCanvasElement) => {
-    const embedding = await embedCanvas(canvas);
-    if (alive.current) update((p) => ops.addSample(p, classId, { id: newId(), thumb: thumbnail(canvas), embedding }));
-  }, [embedCanvas]);
+  /** Adds the frame as a sample. Pose: a frame without a (clear enough) person is not added (FR-SMP-010) and
+   *  resolves null; otherwise resolves the detected person (undefined for Image) so the capture can draw it. */
+  const addSample = useCallback(async (classId: string, canvas: HTMLCanvasElement): Promise<Person> => {
+    const { embedding, keypoints } = await extract(canvas);
+    if (keypoints === null) return null;
+    if (alive.current) update((p) => ops.addSample(p, classId, { id: newId(), thumb: thumbnail(canvas), embedding, ...(keypoints ? { keypoints } : {}) }));
+    return keypoints;
+  }, [extract]);
 
   /** Sample packs are unpacked into their images; whatever is not taken is reported (FR-SMP-005/006). */
   async function expandPacks(files: File[]): Promise<{ images: File[]; skipped: ImportProgress['skipped'] }> {
@@ -201,7 +203,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
   }
 
   async function addFiles(classId: string, dropped: File[]) {
-    if (!embedder.current || dropped.length === 0) return;
+    if (!extractor.current || dropped.length === 0) return;
     // Busy from the first moment, so the card refuses a second import while packs are still being read.
     setImports((s) => ({ ...s, [classId]: { done: 0, total: dropped.length, added: 0, skipped: [] } }));
     const { images: files, skipped } = await expandPacks(dropped);
@@ -216,8 +218,8 @@ export function Workspace({ type, opened, onExit, onOpen }: {
         progress.skipped.push({ name: file.name, reason: /\.(png|jpe?g|bmp)$/i.test(file.name) ? 'undecodable' : 'unsupported' });
       } else {
         try {
-          await addSample(classId, canvas);
-          progress.added++;
+          if ((await addSample(classId, canvas)) === null) progress.skipped.push({ name: file.name, reason: 'noPerson' });
+          else progress.added++;
         } catch {
           progress.skipped.push({ name: file.name, reason: 'undecodable' }); // never leave the card stuck "processing"
         }
@@ -255,16 +257,18 @@ export function Workspace({ type, opened, onExit, onOpen }: {
   // Webcam frames: a failed embedding drops that frame only.
   const captureInto = useCallback((classId: string) => (frame: HTMLCanvasElement) => {
     setPendingFrames((n) => n + 1);
-    return addSample(classId, frame).catch(() => {}).finally(() => alive.current && setPendingFrames((n) => n - 1));
+    return addSample(classId, frame).catch(() => undefined).finally(() => alive.current && setPendingFrames((n) => n - 1));
   }, [addSample]);
+  // Pose: between captures the capture view keeps showing the detected person (FR-PRV-005).
+  const detect = type === 'pose' ? (frame: HTMLCanvasElement) => extract(frame).then((f) => f.keypoints ?? null) : undefined;
 
   // Reads the current model after the embedding resolves, so a retrain mid-flight never hits a disposed head.
   const classify = useCallback(async (frame: HTMLCanvasElement) => {
-    const embedding = await embedCanvas(frame);
+    const { embedding, keypoints } = await extract(frame);
     const m = modelRef.current;
     if (!m) throw new Error('no model');
-    return predict(m, embedding);
-  }, [embedCanvas]);
+    return { values: await predict(m, embedding), keypoints };
+  }, [extract]);
 
   async function onTrain() {
     setCaptureFor(null); // release the camera: the preview needs it next, and exclusive cameras (Android) allow one opener
@@ -489,7 +493,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
             <ClassCard key={c.id} cls={c} disabled={base !== 'ready' || training} progress={importState[c.id]} onFiles={(f) => addFiles(c.id, f)}
               captureOpen={captureFor === c.id}
               onToggleCapture={() => setCaptureFor((id) => (id === c.id ? null : c.id))}
-              onCapture={captureInto(c.id)}
+              onCapture={captureInto(c.id)} detect={detect}
               onCameraLost={() => { setCaptureFor(null); pushToast({ message: t.webcam.lost }); }}
               onRotated={() => pushToast({ message: t.webcam.rotated })}
               actions={{
@@ -530,12 +534,12 @@ export function Workspace({ type, opened, onExit, onOpen }: {
         </div>
       </main>
 
-      <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)}
+      <ExportDialog open={exportOpen} type={type === 'pose' ? 'pose' : 'image'} onClose={() => setExportOpen(false)}
         stale={status === 'stale'}
         build={() => {
-          const e = embedder.current, m = modelRef.current;
+          const e = extractor.current, m = modelRef.current;
           if (!e || !m || !classMeta) return Promise.reject(new Error('no model'));
-          return exportTfjsPackage(e, m, classMeta.map((c) => c.name));
+          return e.exportPackage(m, classMeta.map((c) => c.name));
         }} />
 
       <UnsavedDialog open={!!pendingLeave} name={name}

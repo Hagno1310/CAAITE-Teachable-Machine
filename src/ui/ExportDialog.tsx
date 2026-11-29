@@ -1,14 +1,14 @@
 import { strToU8, zipSync } from 'fflate';
 import { useEffect, useRef, useState } from 'react';
 import type { ModelPackage } from '../core/export';
-import { SNIPPET_SOURCE, SNIPPETS, type SnippetKind } from './exportSnippets';
+import { SNIPPET_SOURCE, SNIPPET_TABS, SNIPPETS, type SnippetKind } from './exportSnippets';
 import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
 import { CloseIcon } from './icons';
 import { IconButton } from './StartScreen';
 import { isNativeAndroid, shareFile } from '../platform/device';
 
-const ZIP_NAME = 'tm-my-image-model.zip';
+const PACKAGE = { image: { zip: 'tm-my-image-model.zip', lib: '@teachablemachine/image' }, pose: { zip: 'tm-my-pose-model.zip', lib: '@teachablemachine/pose' } };
 const CONVERT = `python -m pip install tensorflowjs
 tensorflowjs_converter --input_format=tfjs_layers_model \\
   --output_format=keras my_model/model.json keras_model.h5`;
@@ -16,8 +16,10 @@ tensorflowjs_converter --input_format=tfjs_layers_model \\
 type Status = { kind: 'idle' } | { kind: 'packing' } | { kind: 'done' } | { kind: 'error'; message: string };
 
 /** M3 (UI-SPEC §5). `build` serialises the current model; called on demand so an open dialog costs nothing. */
-export function ExportDialog({ open, stale, build, onClose }: {
+export function ExportDialog({ open, type, stale, build, onClose }: {
   open: boolean;
+  /** Which Teachable Machine library the package is for. */
+  type: 'image' | 'pose';
   stale: boolean;
   build: () => Promise<ModelPackage>;
   onClose: () => void;
@@ -25,7 +27,10 @@ export function ExportDialog({ open, stale, build, onClose }: {
   const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   const [format, setFormat] = useState<'tfjs' | 'other'>('tfjs');
-  const [snippet, setSnippet] = useState<SnippetKind>('javascript');
+  const tabs = SNIPPET_TABS[type];
+  const ZIP_NAME = PACKAGE[type].zip;
+  const [picked, setSnippet] = useState<SnippetKind>(tabs[0].kind);
+  const snippet = tabs.some((x) => x.kind === picked) ? picked : tabs[0].kind;
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [copied, setCopied] = useState<'no' | 'yes' | 'blocked'>('no');
 
@@ -87,7 +92,7 @@ export function ExportDialog({ open, stale, build, onClose }: {
 
         {format === 'tfjs' ? (
           <section className="space-y-4">
-            <p className="text-soft leading-[1.5] max-w-[65ch]">{t.export.tfjsBody}</p>
+            <p className="text-soft leading-[1.5] max-w-[65ch]">{fmt(t.export.tfjsBody, { lib: PACKAGE[type].lib })}</p>
             {stale && <p role="alert" className="pl-3 border-l-2 border-accent text-[13px] text-soft leading-[1.45] max-w-[65ch]">{t.export.stale}</p>}
             <div className="flex flex-wrap items-center gap-3">
               <button type="button" onClick={download} disabled={status.kind === 'packing'}
@@ -112,10 +117,10 @@ export function ExportDialog({ open, stale, build, onClose }: {
           <section aria-labelledby="snippets-title" className="space-y-3">
             <div className="flex flex-wrap items-center gap-3">
               <h3 id="snippets-title" className="text-base font-[450]">{t.export.snippets}</h3>
-              <div role="tablist" className="inline-grid grid-cols-2 gap-1 p-1 rounded-pill bg-raised">
-                {(['javascript', 'p5js'] as const).map((k) => (
-                  <button key={k} type="button" role="tab" aria-selected={snippet === k} onClick={() => setSnippet(k)} className={tab(snippet === k)}>
-                    {k === 'javascript' ? 'JavaScript' : 'p5.js'}
+              <div role="tablist" className="inline-flex gap-1 p-1 rounded-pill bg-raised">
+                {tabs.map(({ kind, label }) => (
+                  <button key={kind} type="button" role="tab" aria-selected={snippet === kind} onClick={() => setSnippet(kind)} className={tab(snippet === kind)}>
+                    {label}
                   </button>
                 ))}
               </div>

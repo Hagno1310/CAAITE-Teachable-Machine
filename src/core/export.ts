@@ -1,9 +1,10 @@
-// FR-EXP-001/002: TensorFlow.js model package in Teachable Machine's own format — one layers model
-// (truncated MobileNet + pooling + classifier head) plus metadata.json — loadable by @teachablemachine/image.
+// FR-EXP-001/002: TensorFlow.js model package in Teachable Machine's own format — model.json + weights.bin +
+// metadata.json — loadable by @teachablemachine/image (MobileNet + head in one model) or /pose (the head alone).
 import * as tf from '@tensorflow/tfjs';
 import type { TrainedModel } from './classifier';
 import type { Embedder } from './embedder';
 import { INPUT_SIZE } from './image';
+import { POSENET_SETTINGS } from './pose';
 
 export type ModelPackage = { 'model.json': string; 'weights.bin': ArrayBuffer; 'metadata.json': string };
 
@@ -17,16 +18,29 @@ export async function exportTfjsPackage(embedder: Embedder, model: TrainedModel,
   // Layers are shared with the live models: do not dispose `combined`.
   let combined = stacked.get(model);
   if (!combined) stacked.set(model, (combined = tf.sequential({ layers: [embedder.base, model.head] })));
+  return { ...(await layersFiles(combined)), 'metadata.json': metadata(TM_PACKAGE, 'tm-my-image-model', labels, { imageSize: INPUT_SIZE }) };
+}
+
+/** Pose (#13): @teachablemachine/pose runs PoseNet itself (settings from metadata.modelSettings) and feeds its
+ *  heatmaps ++ offsets straight into model.json, so the package is the head alone. */
+export async function exportPosePackage(model: TrainedModel, labels: string[]): Promise<ModelPackage> {
+  return { ...(await layersFiles(model.head)), 'metadata.json': metadata(TM_POSE_PACKAGE, 'tm-my-pose-model', labels, { modelSettings: { posenet: POSENET_SETTINGS } }) };
+}
+
+const TM_POSE_PACKAGE = { packageName: '@teachablemachine/pose', packageVersion: '0.8.6', tmVersion: '2.4.10' };
+
+function metadata(pkg: typeof TM_PACKAGE, modelName: string, labels: string[], extra: object): string {
+  return JSON.stringify({ tfjsVersion: tf.version.tfjs, ...pkg, timeStamp: new Date().toISOString(), userMetadata: {}, modelName, labels, ...extra });
+}
+
+async function layersFiles(m: tf.LayersModel): Promise<Omit<ModelPackage, 'metadata.json'>> {
   let artifacts: tf.io.ModelArtifacts | undefined;
-  await combined.save(tf.io.withSaveHandler(async (a) => {
+  await m.save(tf.io.withSaveHandler(async (a) => {
     artifacts = a;
     return { modelArtifactsInfo: { dateSaved: new Date(), modelTopologyType: 'JSON' } };
   }));
   if (!artifacts?.weightSpecs || !artifacts.weightData) throw new Error('model serialisation produced no weights');
-
   const weightData = artifacts.weightData;
-  const weights = weightData instanceof ArrayBuffer ? weightData : concat(weightData);
-
   return {
     'model.json': JSON.stringify({
       modelTopology: artifacts.modelTopology,
@@ -35,16 +49,7 @@ export async function exportTfjsPackage(embedder: Embedder, model: TrainedModel,
       convertedBy: null,
       weightsManifest: [{ paths: ['weights.bin'], weights: artifacts.weightSpecs }],
     }),
-    'weights.bin': weights,
-    'metadata.json': JSON.stringify({
-      tfjsVersion: tf.version.tfjs,
-      ...TM_PACKAGE,
-      timeStamp: new Date().toISOString(),
-      userMetadata: {},
-      modelName: 'tm-my-image-model',
-      labels,
-      imageSize: INPUT_SIZE,
-    }),
+    'weights.bin': weightData instanceof ArrayBuffer ? weightData : concat(weightData),
   };
 }
 

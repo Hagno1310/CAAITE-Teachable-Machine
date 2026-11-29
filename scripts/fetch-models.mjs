@@ -3,15 +3,18 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+// name -> [base URL, model json file]; saved locally as model.json next to its weight shards.
 const MODELS = {
-  'mobilenet_v2_035_224': 'https://storage.googleapis.com/teachable-machine-models/mobilenet_v2_weights_tf_dim_ordering_tf_kernels_0.35_224_no_top',
+  'mobilenet_v2_035_224': ['https://storage.googleapis.com/teachable-machine-models/mobilenet_v2_weights_tf_dim_ordering_tf_kernels_0.35_224_no_top', 'model.json'],
+  // Pose (#13): PoseNet MobileNetV1 0.75, output stride 16 — the checkpoint @teachablemachine/pose loads.
+  'posenet_mobilenet_075_stride16': ['https://storage.googleapis.com/tfjs-models/savedmodel/posenet/mobilenet/float/075', 'model-stride16.json'],
 };
 
-for (const [name, base] of Object.entries(MODELS)) {
+for (const [name, [base, jsonName]] of Object.entries(MODELS)) {
   const dir = fileURLToPath(new URL(`../public/models/${name}/`, import.meta.url)); // independent of cwd
   mkdirSync(dir, { recursive: true });
-  const res = await fetch(`${base}/model.json`);
-  if (!res.ok) throw new Error(`${base}/model.json: HTTP ${res.status}`);
+  const res = await fetch(`${base}/${jsonName}`);
+  if (!res.ok) throw new Error(`${base}/${jsonName}: HTTP ${res.status}`);
   const json = await res.json();
   writeFileSync(dir + 'model.json', JSON.stringify(json));
   for (const path of json.weightsManifest.flatMap((g) => g.paths)) {

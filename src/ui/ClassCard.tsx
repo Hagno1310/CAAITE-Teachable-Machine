@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { NameCheck } from '../core/classes';
-import type { ClassDef } from '../core/project';
+import type { ClassDef, Keypoint } from '../core/project';
 import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
 import { CameraIcon, MoreIcon } from './icons';
@@ -8,10 +8,11 @@ import { classColor, SAMPLE_ACCEPT } from './imageInput';
 import { CaptureSheet } from './Modal';
 import { NARROW, useMediaQuery } from './useMediaQuery';
 import { WebcamCapture } from './WebcamCapture';
+import type { Person } from './KeypointsOverlay';
 
 const STRIP = 16; // enough to fill the widest card in one row
 
-export type SkipReason = 'unsupported' | 'undecodable' | 'nested' | 'packCorrupt' | 'packUnsafe' | 'packTooLarge';
+export type SkipReason = 'unsupported' | 'undecodable' | 'noPerson' | 'nested' | 'packCorrupt' | 'packUnsafe' | 'packTooLarge';
 export type ImportProgress = { done: number; total: number; added: number; skipped: { name: string; reason: SkipReason }[] };
 
 export type ClassActions = {
@@ -25,14 +26,15 @@ export type ClassActions = {
   onShowReport: () => void;
 };
 
-export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onToggleCapture, onCapture, onCameraLost, onRotated, actions }: {
+export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onToggleCapture, onCapture, detect, onCameraLost, onRotated, actions }: {
   cls: ClassDef;
   disabled: boolean;
   progress?: ImportProgress;
   onFiles: (files: File[]) => void;
   captureOpen: boolean;
   onToggleCapture: () => void;
-  onCapture: (frame: HTMLCanvasElement) => Promise<void>;
+  onCapture: (frame: HTMLCanvasElement) => Promise<Person>;
+  detect?: (frame: HTMLCanvasElement) => Promise<Keypoint[] | null>;
   onCameraLost: () => void;
   onRotated: () => void;
   actions: ClassActions;
@@ -90,9 +92,9 @@ export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onTog
       {captureOpen && (narrow
         // Phones: the camera needs a big frame, so capture opens as a 90% bottom sheet (UI-SPEC §4.7).
         ? <CaptureSheet title={cls.name} count={fmt(t.classCard.samples, { n: cls.samples.length })} closeLabel={t.webcam.close} onClose={onToggleCapture}>
-            <WebcamCapture wide disabled={disabled} onCapture={onCapture} onLost={onCameraLost} onRotated={onRotated} />
+            <WebcamCapture wide disabled={disabled} onCapture={onCapture} detect={detect} color={classColor(cls.color)} onLost={onCameraLost} onRotated={onRotated} />
           </CaptureSheet>
-        : <WebcamCapture disabled={disabled} onCapture={onCapture} onLost={onCameraLost} onRotated={onRotated} />)}
+        : <WebcamCapture disabled={disabled} onCapture={onCapture} detect={detect} color={classColor(cls.color)} onLost={onCameraLost} onRotated={onRotated} />)}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" disabled={disabled && !captureOpen} onClick={onToggleCapture} aria-expanded={captureOpen}

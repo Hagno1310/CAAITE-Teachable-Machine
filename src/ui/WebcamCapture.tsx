@@ -5,15 +5,25 @@ import { CameraView } from './CameraView';
 import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
 import { SettingsIcon } from './icons';
+import type { Keypoint } from '../core/project';
 import { grabFrame } from './imageInput';
+import { PersonOverlay, type Person } from './KeypointsOverlay';
 import { useCamera } from './useCamera';
 
+/** Pose detection between captures: ~10/s keeps the keypoints live; skipped while recording (spike #1: 12 fps). */
+const DETECT_INTERVAL_MS = 100;
+
 /** Capture frame inside a class card (UI-SPEC §4.4). Each captured frame is handed to `onCapture`, awaited before the next. */
-export function WebcamCapture({ disabled, onCapture, onLost, onRotated, wide = false }: {
+export function WebcamCapture({ disabled, onCapture, onLost, onRotated, wide = false, detect, color }: {
   disabled: boolean;
   /** Inside the phone bottom sheet: use the full width. */
   wide?: boolean;
-  onCapture: (frame: HTMLCanvasElement) => Promise<void>;
+  /** Pose resolves the detected person (null: nobody, the frame was not added); Image resolves nothing. */
+  onCapture: (frame: HTMLCanvasElement) => Promise<Person>;
+  /** Pose: finds the person between captures, so the keypoints show before recording starts (FR-PRV-005). */
+  detect?: (frame: HTMLCanvasElement) => Promise<Keypoint[] | null>;
+  /** Keypoints colour (the class colour). */
+  color?: string;
   onLost: () => void;
   /** Recording was stopped by a rotation (FR-SMP-009). */
   onRotated: () => void;
@@ -33,6 +43,9 @@ export function WebcamCapture({ disabled, onCapture, onLost, onRotated, wide = f
   rotated.current = onRotated;
   const flipRef = useRef(flip); // flipping mid-recording must not restart (and so stop) the loop
   flipRef.current = flip;
+  const detectRef = useRef(detect);
+  detectRef.current = detect;
+  const [person, setPerson] = useState<Person>(undefined);
 
   const cam = useCamera(true, () => { recorder.current = IDLE; setRec({ phase: 'idle' }); onLost(); });
   const live = cam.status.kind === 'live';
@@ -41,14 +54,21 @@ export function WebcamCapture({ disabled, onCapture, onLost, onRotated, wide = f
   useEffect(() => {
     if (!live) return;
     let raf = 0;
+    let lastDetect = 0;
     const loop = () => {
-      const r = tick(recorder.current, cfg.current, performance.now());
+      const now = performance.now();
+      const r = tick(recorder.current, cfg.current, now);
       recorder.current = r.state;
       setRec((prev) => (prev.phase === r.state.phase && prev.countdown === r.countdown ? prev : { phase: r.state.phase, countdown: r.countdown }));
       const v = cam.videoRef.current;
       if (r.capture && !busy.current && v && v.videoWidth > 0) {
         busy.current = true;
-        capture.current(grabFrame(v, flipRef.current)).finally(() => { busy.current = false; });
+        capture.current(grabFrame(v, flipRef.current)).then((k) => { if (k !== undefined) setPerson(k); }).finally(() => { busy.current = false; });
+      } else if (detectRef.current && r.state.phase !== 'recording' && !busy.current && v && v.videoWidth > 0 && now - lastDetect >= DETECT_INTERVAL_MS) {
+        // While recording, each capture already returns the person: a second PoseNet pass would halve the sample rate.
+        busy.current = true;
+        lastDetect = now;
+        detectRef.current(grabFrame(v, flipRef.current)).then(setPerson, () => {}).finally(() => { busy.current = false; });
       }
       raf = requestAnimationFrame(loop);
     };
@@ -85,7 +105,8 @@ export function WebcamCapture({ disabled, onCapture, onLost, onRotated, wide = f
 
   return (
     <div className={`mt-4 ${wide ? '' : 'max-w-[360px]'} motion-safe:animate-rise`}>
-      <CameraView cam={cam} flip={flip} recording={rec.phase === 'recording'} onFlip={() => setFlip((f) => !f)} />
+      <CameraView cam={cam} flip={flip} recording={rec.phase === 'recording'} onFlip={() => setFlip((f) => !f)}
+        overlay={<PersonOverlay person={person} color={color ?? 'var(--color-accent)'} />} />
 
       {live && (
         <>

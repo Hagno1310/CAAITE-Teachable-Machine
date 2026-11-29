@@ -1,9 +1,10 @@
 {
   "name": "tm-compat",
   "private": true,
-  "description": "Official Teachable Machine libraries, isolated (they pin tfjs 1.3.1). Used only by e2e/compat.spec.ts (FR-EXP-002).",
+  "description": "Official Teachable Machine libraries, isolated (they pin tfjs 1.3.1). Used only by the compatibility e2e (FR-EXP-002): compat.spec.ts (image) and pose.spec.ts (pose).",
   "dependencies": {
-    "@tensorflow/tfjs": "1.3.1",
-    "@teachablemachine/image": "0.8.5"
+    "@teachablemachine/image": "0.8.5",
+    "@teachablemachine/pose": "0.8.6",
+    "@tensorflow/tfjs": "1.3.1"
   }
 }
