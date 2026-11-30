@@ -97,7 +97,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
     extractor.current?.dispose();
     extractor.current = null;
     try {
-      const e = await loadExtractor(type);
+      const e = await loadExtractor(type, { inWorker: tf.getBackend() !== 'wasm' }); // FR-TRN-008: WASM stays on the main thread
       if (gen === loadGen.current && alive.current) { extractor.current = e; setBase('ready'); } else e.dispose();
     } catch {
       if (gen === loadGen.current && alive.current) setBase('error');

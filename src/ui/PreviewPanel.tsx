@@ -87,15 +87,17 @@ function WebcamPreview({ classes, classify, on, onToggle }: { classes: ClassMeta
     if (!live) return;
     let raf = 0;
     let inflight = false;
-    let lastStart = 0;
+    let nextAt = 0;
     let target: number[] = [];
     let current: number[] = [];
     const loop = () => {
       const v = cam.videoRef.current;
       const now = performance.now();
-      if (!inflight && now - lastStart >= PREDICT_INTERVAL_MS && v && v.videoWidth > 0) {
+      if (!inflight && now >= nextAt && v && v.videoWidth > 0) {
         inflight = true;
-        lastStart = now;
+        // Scheduled against target times, not "≥ 66.7 ms since the last start": rAF ticks every 16.7 ms, so the latter
+        // waited 83 ms most of the time (≈ 12/s instead of 15/s, NFR-PERF-004).
+        nextAt = Math.max(nextAt + PREDICT_INTERVAL_MS, now - PREDICT_INTERVAL_MS);
         run.current(grabFrame(v, flip)).then((p) => { target = p.values; setPerson(p.keypoints); }, () => {}).finally(() => { inflight = false; });
       }
       if (target.length) {

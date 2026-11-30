@@ -12,13 +12,11 @@ export type ModelPackage = { 'model.json': string; 'weights.bin': ArrayBuffer; '
 /** Teachable Machine metadata fields the official loader reads (labels, imageSize) plus its provenance fields. */
 const TM_PACKAGE = { packageName: '@teachablemachine/image', packageVersion: '0.8.5', tmVersion: '2.4.10' };
 
-// Stacking applies the live head to a new input; do it once per trained model, not once per export.
-const stacked = new WeakMap<TrainedModel, tf.Sequential>();
 
 export async function exportTfjsPackage(embedder: Embedder, model: TrainedModel, labels: string[]): Promise<ModelPackage> {
-  // Layers are shared with the live models: do not dispose `combined`.
-  let combined = stacked.get(model);
-  if (!combined) stacked.set(model, (combined = tf.sequential({ layers: [embedder.base, model.head] })));
+  // Never dispose `combined`: it would dispose the shared base. The head's owner frees the head (see extractor.ts).
+  // ponytail: each export leaves an inbound node on the base (JS memory only, no tensors); fine for a few exports a session.
+  const combined = tf.sequential({ layers: [embedder.base, model.head] });
   return { ...(await layersFiles(combined)), 'metadata.json': metadata(TM_PACKAGE, 'tm-my-image-model', labels, { imageSize: INPUT_SIZE }) };
 }
 

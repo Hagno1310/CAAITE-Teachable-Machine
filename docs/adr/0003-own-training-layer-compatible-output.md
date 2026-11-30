@@ -6,4 +6,4 @@ Thư viện `@teachablemachine/image|pose|audio` ghim tfjs 1.3.1 (năm 2019) và
 
 **Hệ quả:**
 - Không "nâng cấp" mô hình nền (ví dụ MoveNet thay cho PoseNet) nếu thay đổi đó phá vỡ tương thích. Mọi thay đổi về mô hình nền phải có ADR mới.
-- Embedding được tính ngay khi thêm mẫu. Khi huấn luyện chỉ train phần head trên luồng chính, nhường frame bằng `tf.nextFrame`. Không dùng Web Worker ở v1.
+- Embedding được tính ngay khi thêm mẫu. Khi huấn luyện chỉ train phần head trên luồng chính, nhường frame bằng `tf.nextFrame`. Mô hình nền chạy trong Web Worker: xem [ADR-0006](./0006-inference-in-web-worker.md) (thay cho "không dùng Web Worker ở v1").
