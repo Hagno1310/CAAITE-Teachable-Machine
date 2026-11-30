@@ -18,11 +18,14 @@ for (const [name, [base, jsonName]] of Object.entries(MODELS)) {
   const res = await fetch(`${base}/${jsonName}`);
   if (!res.ok) throw new Error(`${base}/${jsonName}: HTTP ${res.status}`);
   const json = await res.json();
-  writeFileSync(dir + 'model.json', JSON.stringify(json));
+  // Shards are saved with a .bin extension: the Capacitor WebView answers extension-less paths with index.html.
+  const local = (path) => (path.endsWith('.bin') ? path : `${path}.bin`);
   for (const path of json.weightsManifest.flatMap((g) => g.paths)) {
     const r = await fetch(`${base}/${path}`);
     if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
-    writeFileSync(dir + path, Buffer.from(await r.arrayBuffer()));
+    writeFileSync(dir + local(path), Buffer.from(await r.arrayBuffer()));
   }
+  for (const g of json.weightsManifest) g.paths = g.paths.map(local);
+  writeFileSync(dir + 'model.json', JSON.stringify(json));
   console.log(`${name}: ok`);
 }

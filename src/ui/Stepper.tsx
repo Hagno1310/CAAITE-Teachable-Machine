@@ -1,3 +1,4 @@
+import { ArrowIcon } from './icons';
 import { useI18n } from './i18n/I18nProvider';
 
 export type Step = 1 | 2 | 3;
@@ -14,7 +15,7 @@ export function Stepper({ step, done, previewLocked, onStep }: {
   const labels = [t.stepper.samples, t.stepper.train, t.stepper.preview];
   return (
     <nav aria-label={t.stepper.label}
-      className="md:hidden sticky top-[calc(48px+env(safe-area-inset-top))] z-10 grid grid-cols-3 bg-canvas/95 border-b-[length:var(--hairline)] border-[var(--line)]">
+      className="md:hidden sticky top-[calc(48px+env(safe-area-inset-top))] z-10 grid grid-cols-3 bg-canvas border-b-[length:var(--hairline)] border-[var(--line)]">
       {labels.map((label, i) => {
         const n = (i + 1) as Step;
         const current = step === n;
@@ -38,11 +39,12 @@ export function Stepper({ step, done, previewLocked, onStep }: {
 }
 
 /** The "Next" action at the end of a step (phone only). */
-export function NextStep({ label, onClick }: { label: string; onClick: () => void }) {
+export function NextStep({ label, onClick, primary = false }: { label: string; onClick: () => void; primary?: boolean }) {
   return (
     <button type="button" onClick={onClick}
-      className="md:hidden w-full min-h-11 px-5 rounded-pill bg-tint/5 hover:bg-tint/10 text-fg press">
-      {label} <span aria-hidden="true">→</span>
+      className={`md:hidden w-full min-h-12 px-5 inline-flex items-center justify-center gap-2 rounded-pill press
+        ${primary ? 'bg-cta text-on-cta shadow-panel' : 'bg-tint/5 hover:bg-tint/10 text-fg'}`}>
+      {label} <ArrowIcon className="size-4" aria-hidden="true" />
     </button>
   );
 }

@@ -3,10 +3,11 @@
 // library versions are pinned to the ones our compatibility test uses, and the model URL points at the
 // unzipped package next to the HTML file instead of a hosted model.
 
-export const SNIPPET_SOURCE = 'github.com/googlecreativelab/teachablemachine-community';
+/** Apache-2.0 attribution travels with the code itself (first line of every snippet), not as a line in the dialog. */
+const NOTICE = '<!-- Adapted from github.com/googlecreativelab/teachablemachine-community (Apache-2.0) -->\n';
 
 export const SNIPPETS = {
-  audio: `<div>Teachable Machine Audio Model</div>
+  audio: NOTICE + `<div>Teachable Machine Audio Model</div>
 <button type="button" onclick="init()">Start</button>
 <div id="label-container"></div>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
@@ -49,7 +50,7 @@ export const SNIPPETS = {
         // Stop the recognition in 5 seconds: setTimeout(() => recognizer.stopListening(), 5000);
     }
 </script>`,
-  pose: `<div>Teachable Machine Pose Model</div>
+  pose: NOTICE + `<div>Teachable Machine Pose Model</div>
 <button type="button" onclick="init()">Start</button>
 <div><canvas id="canvas"></canvas></div>
 <div id="label-container"></div>
@@ -108,7 +109,7 @@ export const SNIPPETS = {
         }
     }
 </script>`,
-  javascript: `<div>Teachable Machine Image Model</div>
+  javascript: NOTICE + `<div>Teachable Machine Image Model</div>
 <button type="button" onclick="init()">Start</button>
 <div id="webcam-container"></div>
 <div id="label-container"></div>
@@ -153,7 +154,7 @@ export const SNIPPETS = {
         }
     }
 </script>`,
-  p5js: `<div>Teachable Machine Image Model - p5.js and ml5.js</div>
+  p5js: NOTICE + `<div>Teachable Machine Image Model - p5.js and ml5.js</div>
 <script src="https://cdn.jsdelivr.net/npm/p5@1.9.4/lib/p5.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/ml5@0.12.2/dist/ml5.min.js"></script>
 <script type="text/javascript">

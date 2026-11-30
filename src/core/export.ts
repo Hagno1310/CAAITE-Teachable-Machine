@@ -28,15 +28,42 @@ export async function exportPosePackage(model: TrainedModel, labels: string[]): 
   return { ...(await layersFiles(model.head)), 'metadata.json': metadata(TM_POSE_PACKAGE, 'tm-my-pose-model', labels, { modelSettings: { posenet: POSENET_SETTINGS } }) };
 }
 
+type KerasLayer = { class_name: string; config: { name: string; units?: number } & Record<string, unknown> };
+
 const TM_POSE_PACKAGE = { packageName: '@teachablemachine/pose', packageVersion: '0.8.6', tmVersion: '2.4.10' };
 
 /** Audio (#14): one model, truncated Speech Commands base + head, for speechCommands.create('BROWSER_FFT', undefined,
  *  model.json, metadata.json) of @tensorflow-models/speech-commands 0.4.0 — it reads only `wordLabels`. */
 export async function exportAudioPackage(speech: SpeechEmbedder, model: TrainedModel, labels: string[]): Promise<ModelPackage> {
-  let combined = stacked.get(model);
-  if (!combined) stacked.set(model, (combined = tf.sequential({ layers: [speech.base, model.head] })));
+  // Built from the bundled file, not by reading 5.8 MB of weights back from the GPU (122 s on a POCO M6 Pro):
+  // the base's layers up to dense_1 (where speech-commands cuts), then our softmax Dense in place of dense_2.
+  const { modelTopology, weightSpecs, weightData } = speech.artifacts;
+  const topology = structuredClone(modelTopology) as { model_config: { config: { layers?: KerasLayer[] } | KerasLayer[] } };
+  const cfg = topology.model_config.config;
+  const layers = Array.isArray(cfg) ? cfg : cfg.layers!;
+  const cut = layers.findIndex((l) => l.config.name === 'dense_1') + 1;
+  const last = layers[layers.length - 1];
+  const kept = [...layers.slice(0, cut), { ...last, config: { ...last.config, name: 'NewHeadDense', units: labels.length } }];
+  if (Array.isArray(cfg)) topology.model_config.config = kept; else cfg.layers = kept;
+
+  const specs = weightSpecs!.filter((s) => s.name.split('/')[0] !== last.config.name);
+  const baseBytes = specs.reduce((n, s) => n + s.shape.reduce((a, b) => a * b, 1) * 4, 0); // all float32
+  const data = weightData instanceof ArrayBuffer ? weightData : concat(weightData as ArrayBuffer[]);
+  const [kernel, bias] = model.head.layers[0].getWeights();
+  const head = [new Float32Array(await kernel.data()), new Float32Array(await bias.data())];
+  const out = new Uint8Array(baseBytes + (head[0].byteLength + head[1].byteLength));
+  out.set(new Uint8Array(data, 0, baseBytes));
+  out.set(new Uint8Array(head[0].buffer), baseBytes);
+  out.set(new Uint8Array(head[1].buffer), baseBytes + head[0].byteLength);
   return {
-    ...(await layersFiles(combined)),
+    'model.json': JSON.stringify({
+      modelTopology: topology,
+      format: 'layers-model',
+      generatedBy: `TensorFlow.js tfjs-layers v${tf.version.tfjs}`,
+      convertedBy: null,
+      weightsManifest: [{ paths: ['weights.bin'], weights: [...specs, { name: 'NewHeadDense/kernel', shape: kernel.shape, dtype: 'float32' }, { name: 'NewHeadDense/bias', shape: bias.shape, dtype: 'float32' }] }],
+    }),
+    'weights.bin': out.buffer,
     'metadata.json': JSON.stringify({ tfjsSpeechCommandsVersion: '0.4.0', modelName: 'tm-my-audio-model', timeStamp: new Date().toISOString(), wordLabels: labels }),
   };
 }

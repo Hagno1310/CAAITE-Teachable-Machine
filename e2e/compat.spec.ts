@@ -39,13 +39,14 @@ test('the exported TF.js package runs in @teachablemachine/image and agrees with
     appPct.push((await preview.getByTestId('confidence').locator(':scope > span:last-child').allTextContents()).map((s) => Number(s.replace('%', ''))));
   }
 
-  // Export: dialog, snippet copy + attribution, zip download.
+  // Export: dialog, snippet copy (with its Apache-2.0 attribution), zip download.
   await preview.getByRole('button', { name: 'Xuất mô hình' }).click();
   const dialog = page.getByRole('dialog', { name: 'Xuất mô hình' });
-  await expect(dialog.getByText(/Apache-2\.0/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Sao chép' }).click();
   await expect(dialog.getByRole('button', { name: /Đã chép/ })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('tmImage.load(URL + "model.json"');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain('tmImage.load(URL + "model.json"');
+  expect(copied.split('\n')[0]).toMatch(/teachablemachine-community \(Apache-2\.0\)/); // attribution travels with the code
   const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Tải gói mô hình (.zip)' }).click()]);
   expect(download.suggestedFilename()).toBe('tm-my-image-model.zip');
   const files = unzipSync(new Uint8Array(readFileSync((await download.path())!)));

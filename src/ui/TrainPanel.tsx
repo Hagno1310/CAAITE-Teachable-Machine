@@ -58,7 +58,9 @@ export function TrainPanel({ readiness, state, canStart, onTrain, onStop, settin
         </button>
       ) : (
         <button type="button" onClick={onTrain} disabled={!readiness.ok || !check.ok || !canStart} aria-describedby="train-status"
-          className="mt-4 w-full min-h-11 px-5 rounded-pill bg-cta text-on-cta press disabled:bg-raised disabled:text-subtle disabled:pointer-events-none">
+          // Phones: once the model is current, "Tiếp: Chạy thử" below is the main action, so Train steps back.
+          className={`mt-4 w-full min-h-11 px-5 rounded-pill bg-cta text-on-cta press disabled:bg-raised disabled:text-subtle disabled:pointer-events-none
+            ${modelStatus === 'current' ? 'max-md:bg-tint/5 max-md:text-fg' : ''}`}>
           {modelStatus === 'stale' ? t.train.retrain : t.train.button}
         </button>
       )}

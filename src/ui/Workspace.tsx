@@ -576,7 +576,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
             modelStatus={status} canTryWasm={backend !== 'wasm'} onTryWasm={onTryWasm}
             hasModel={!!model} onInsights={model?.report ? () => setInsightsOpen(true) : null}
             slow={slowTrainingWarning(project, isAndroid())} />
-          {!previewLocked && !training && <NextStep label={t.stepper.nextPreview} onClick={() => goTo(3)} />}
+          {!previewLocked && !training && <NextStep label={t.stepper.nextPreview} onClick={() => goTo(3)} primary={status === 'current'} />}
           </div>
         </div>
         <div data-flow-scroll className={`relative md:max-lg:col-start-2 lg:sticky lg:top-12 lg:h-[calc(100dvh-48px)] lg:flex lg:flex-col lg:overflow-y-auto lg:py-6 lg:px-8 lg:-mx-8 ${shown(3)}`}>

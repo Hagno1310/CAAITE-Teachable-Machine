@@ -113,7 +113,8 @@
     font-size: 14px;
     letter-spacing: -0.023em;
     -webkit-font-smoothing: antialiased;
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    /* No top inset here: every screen's TopBar pads itself under the status bar (and stays opaque when it sticks). */
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   :focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
   ::selection { background: color-mix(in srgb, var(--color-accent) 35%, transparent); color: var(--color-fg); }

@@ -258,7 +258,6 @@ const vi = {
     copy: 'Sao chép',
     copied: 'Đã chép',
     copyBlocked: 'Không truy cập được bộ nhớ tạm. Hãy chọn đoạn code bên dưới rồi sao chép thủ công.',
-    attribution: 'Code mẫu điều chỉnh từ {source} (Apache-2.0).',
   },
   settings: {
     open: 'Cài đặt',
@@ -544,7 +543,6 @@ const en: Dictionary = {
     copy: 'Copy',
     copied: 'Copied',
     copyBlocked: 'The clipboard is not available. Select the code below and copy it manually.',
-    attribution: 'Snippets adapted from {source} (Apache-2.0).',
   },
   settings: {
     open: 'Settings',

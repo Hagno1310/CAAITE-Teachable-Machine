@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { useEffect, useRef, useState } from 'react';
 import type { ModelPackage } from '../core/export';
-import { SNIPPET_SOURCE, SNIPPET_TABS, SNIPPETS, type SnippetKind } from './exportSnippets';
+import { SNIPPET_TABS, SNIPPETS, type SnippetKind } from './exportSnippets';
 import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
 import { CloseIcon } from './icons';
@@ -82,7 +82,7 @@ export function ExportDialog({ open, type, stale, build, onClose }: {
 
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="export-title"
-      className="m-auto w-[min(720px,calc(100vw-16px))] max-h-[calc(100dvh-16px)] max-md:w-full max-md:max-w-none max-md:h-dvh max-md:max-h-none max-md:rounded-none max-md:pb-[env(safe-area-inset-bottom)] bg-surface text-fg rounded-lg hairline shadow-panel p-0 open:motion-safe:animate-rise">
+      className="m-auto w-[min(720px,calc(100vw-16px))] max-h-[calc(100dvh-16px)] max-md:w-full max-md:max-w-none max-md:h-dvh max-md:max-h-none max-md:rounded-none max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)] bg-surface text-fg rounded-lg hairline shadow-panel p-0 open:motion-safe:animate-rise">
       <div className="sticky top-0 z-10 flex items-center justify-between pl-6 pr-2 h-14 bg-surface border-b-[length:var(--hairline)] border-[var(--line)]">
         <h2 id="export-title" className="text-subheading font-normal">{t.export.title}</h2>
         <IconButton label={t.export.close} onClick={onClose}><CloseIcon /></IconButton>
@@ -134,7 +134,6 @@ export function ExportDialog({ open, type, stale, build, onClose }: {
             </div>
             {copied === 'blocked' && <p role="alert" className="text-danger text-[13px]">{t.export.copyBlocked}</p>}
             <pre role="tabpanel" aria-label={snippet} className="max-h-[40dvh] overflow-auto p-3 rounded-sm bg-canvas hairline text-[12px] leading-[1.5] text-soft"><code>{SNIPPETS[snippet]}</code></pre>
-            <p className="text-muted text-[13px]">{fmt(t.export.attribution, { source: SNIPPET_SOURCE })}</p>
           </section>
         )}
       </div>

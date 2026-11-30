@@ -24,14 +24,16 @@ export const normalise = (x: tf.Tensor) => tf.tidy(() => {
 export type SpeechEmbedder = {
   /** spectrogram: SPECTROGRAM_SIZE floats (dB, frame-major), not normalized. */
   embed(spectrogram: Float32Array): Promise<Float32Array>;
-  /** Truncated base (normalized spectrogram → embedding), so export can stack the head on it. */
-  base: tf.LayersModel;
+  /** The bundled model as read from disk (topology + weight bytes): export reuses it instead of reading the GPU. */
+  artifacts: tf.io.ModelArtifacts;
   dispose(): void;
 };
 
 export async function loadSpeechEmbedder(source: string | tf.io.IOHandler): Promise<SpeechEmbedder> {
   await tf.ready();
-  const full = await tf.loadLayersModel(source);
+  const handler = typeof source === 'string' ? tf.io.browserHTTPRequest(source) : source;
+  const artifacts = await handler.load!();
+  const full = await tf.loadLayersModel(tf.io.fromMemory(artifacts));
   const base = tf.model({ inputs: full.inputs, outputs: full.getLayer('dense_1').output });
   const run = (spec: Float32Array) => tf.tidy(() => base.predict(normalise(tf.tensor4d(spec, [1, SPEECH.frames, SPEECH.bins, 1]))) as tf.Tensor);
   run(Float32Array.from({ length: SPECTROGRAM_SIZE }, (_, i) => -100 + (i % 7))).dispose(); // warm-up
@@ -40,7 +42,7 @@ export async function loadSpeechEmbedder(source: string | tf.io.IOHandler): Prom
       const out = run(spectrogram);
       try { return (await out.data()) as Float32Array; } finally { out.dispose(); }
     },
-    base,
+    artifacts,
     dispose: () => full.dispose(),
   };
 }
