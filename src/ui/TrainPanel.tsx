@@ -39,9 +39,7 @@ export function TrainPanel({ readiness, state, canStart, onTrain, onStop, settin
   const [open, setOpen] = useState(false);
   const training = state.status === 'training';
   const check = validateSettings(settings);
-  const reason = !readiness.ok
-    ? readiness.reason === 'needTwoClasses' ? t.train.needTwoClasses : fmt(t.train.emptyClass, { name: readiness.className })
-    : !check.ok ? t.train.invalid : null;
+  const reason = !readiness.ok ? notReady(readiness, t.train) : !check.ok ? t.train.invalid : null;
 
   return (
     <section aria-labelledby="train-title" data-flow="train" className="bg-surface rounded-md hairline shadow-panel p-4 sm:p-5">
@@ -148,4 +146,14 @@ function Field({ label, hint, invalid = false, invalidText, children }: { label:
       {invalid && <span className="text-danger">{invalidText}</span>}
     </div>
   );
+}
+
+/** FR-TRN-001/011: why Train is disabled, in words (Audio shows its progress, e.g. "12/20 giây"). */
+function notReady(r: Exclude<Readiness, { ok: true }>, tt: { needTwoClasses: string; emptyClass: string; needBackground: string; tooFewSamples: string }): string {
+  switch (r.reason) {
+    case 'needTwoClasses': return tt.needTwoClasses;
+    case 'emptyClass': return fmt(tt.emptyClass, { name: r.className });
+    case 'needBackground': return fmt(tt.needBackground, { have: r.have, need: r.need });
+    case 'tooFewSamples': return fmt(tt.tooFewSamples, { name: r.className, have: r.have, need: r.need });
+  }
 }

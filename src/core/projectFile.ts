@@ -3,6 +3,7 @@
 import { strFromU8, strToU8, zipSync } from 'fflate';
 import { DEFAULT_SETTINGS, type HeadArtifacts, type TrainingSettings } from './classifier';
 import { CLASS_COLORS, type Keypoint } from './project';
+import { SPECTROGRAM_SIZE } from './speech';
 import { PROJECT_TYPES, type ProjectType } from './projectTypes';
 import { validateSettings } from './settings';
 import { safeUnzip, ZIP_LIMITS, type ZipLimits } from './zipSafety';
@@ -12,9 +13,9 @@ export const FILE_EXT = 'tmc';
 /** FR-SMP-006 / NFR-SEC-003 limits, checked on the zip directory before anything is extracted. */
 export const LIMITS = ZIP_LIMITS;
 
-/** keypoints: Pose samples only (#13), in sample-image pixels. */
-export type StoredSample = { id: string; jpeg: Uint8Array; keypoints?: Keypoint[] };
-export type StoredClass = { id: string; name: string; color: number; enabled: boolean; samples: StoredSample[] };
+/** keypoints: Pose samples (#13), in sample-image pixels. spectrogram: Audio samples (#14), SPECTROGRAM_SIZE floats. */
+export type StoredSample = { id: string; jpeg: Uint8Array; keypoints?: Keypoint[]; spectrogram?: Float32Array };
+export type StoredClass = { id: string; name: string; color: number; enabled: boolean; background?: boolean; samples: StoredSample[] };
 export type StoredModel = { classIds: string[]; stale: boolean; artifacts: HeadArtifacts };
 export type ProjectFile = { projectType: ProjectType; settings: TrainingSettings; classes: StoredClass[]; model: StoredModel | null };
 
@@ -23,6 +24,7 @@ export type ReadResult = { ok: true; file: ProjectFile } | { ok: false; error: R
 
 const samplePath = (classId: string, sampleId: string) => `samples/${classId}/${sampleId}.jpg`;
 const keypointsPath = (classId: string, sampleId: string) => `samples/${classId}/${sampleId}.json`;
+const spectrogramPath = (classId: string, sampleId: string) => `samples/${classId}/${sampleId}.bin`;
 
 export function writeProjectFile(f: ProjectFile, appVersion: string): Uint8Array {
   const files: Record<string, Uint8Array> = {};
@@ -31,13 +33,15 @@ export function writeProjectFile(f: ProjectFile, appVersion: string): Uint8Array
     appVersion,
     projectType: f.projectType,
     settings: f.settings,
-    classes: f.classes.map((c) => ({ id: c.id, name: c.name, color: c.color, enabled: c.enabled, samples: c.samples.map((s) => s.id) })),
+    classes: f.classes.map((c) => ({ id: c.id, name: c.name, color: c.color, enabled: c.enabled, ...(c.background ? { background: true } : {}), samples: c.samples.map((s) => s.id) })),
     model: f.model && { classIds: f.model.classIds, stale: f.model.stale },
   };
   files['manifest.json'] = strToU8(JSON.stringify(manifest));
   for (const c of f.classes) for (const s of c.samples) {
     files[samplePath(c.id, s.id)] = s.jpeg;
     // Pose (#13, ADR-0004): the person next to its image, flat [x, y, score] × 17. Older readers ignore the file.
+    // Audio (#14, ADR-0004): the 1-second spectrogram itself, float32 little-endian, so reopening is exact.
+    if (s.spectrogram) files[spectrogramPath(c.id, s.id)] = new Uint8Array(s.spectrogram.buffer.slice(s.spectrogram.byteOffset, s.spectrogram.byteOffset + s.spectrogram.byteLength));
     if (s.keypoints) files[keypointsPath(c.id, s.id)] = strToU8(JSON.stringify(s.keypoints.flatMap((k) => [round(k.x, 1), round(k.y, 1), round(k.score, 3)])));
   }
   if (f.model) {
@@ -108,6 +112,16 @@ function build(m: Obj, files: Record<string, Uint8Array>): ReadResult {
     for (const sid of c.samples) {
       const jpeg = typeof sid === 'string' ? files[samplePath(c.id, sid)] : undefined;
       if (!jpeg) return corrupt; // a listed sample is missing
+      // Audio samples are their spectrogram (and only Audio samples have one); values must be finite numbers.
+      const specFile = files[spectrogramPath(c.id, sid as string)];
+      if (!!specFile !== (m.projectType === 'audio')) return corrupt;
+      if (specFile) {
+        if (specFile.byteLength !== SPECTROGRAM_SIZE * 4) return corrupt;
+        const spectrogram = new Float32Array(specFile.buffer.slice(specFile.byteOffset, specFile.byteOffset + specFile.byteLength));
+        if (!spectrogram.every(Number.isFinite)) return corrupt;
+        samples.push({ id: sid as string, jpeg, spectrogram });
+        continue;
+      }
       const kpFile = files[keypointsPath(c.id, sid as string)];
       if (!kpFile) { samples.push({ id: sid as string, jpeg }); continue; }
       let flat: unknown;
@@ -116,7 +130,10 @@ function build(m: Obj, files: Record<string, Uint8Array>): ReadResult {
       const keypoints = Array.from({ length: 17 }, (_, i) => ({ x: flat[i * 3] as number, y: flat[i * 3 + 1] as number, score: flat[i * 3 + 2] as number }));
       samples.push({ id: sid as string, jpeg, keypoints });
     }
-    classes.push({ id: c.id, name: c.name, color: c.color as number, enabled: c.enabled, samples });
+    // FR-CLS-009: background noise exists only in Audio projects, as the first class.
+    if (c.background !== undefined && (c.background !== true || m.projectType !== 'audio' || classes.length > 0)) return corrupt;
+    if (m.projectType === 'audio' && classes.length === 0 && c.background !== true) return corrupt; // FR-CLS-009: it is mandatory
+    classes.push({ id: c.id, name: c.name, color: c.color as number, enabled: c.enabled, ...(c.background ? { background: true } : {}), samples });
   }
 
   let model: StoredModel | null = null;

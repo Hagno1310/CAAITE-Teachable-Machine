@@ -31,7 +31,7 @@ describe('checkClassName (FR-CLS-002/003)', () => {
   });
 });
 
-import { addClass, clearSamples, removeClass, removeSample, restoreClass, restoreSample, setEnabled, tooManyClasses } from './classes';
+import { addClass, clearSamples, removeClass, removeSample, renameClass, restoreClass, restoreSample, setEnabled, tooManyClasses } from './classes';
 import { createProject, type Project } from './project';
 
 const name = (n: number) => `Lớp ${n}`;
@@ -112,5 +112,23 @@ describe('toggleEnabled', () => {
     const id = p.classes[0].id;
     expect(toggleEnabled(toggleEnabled(p, id), id).classes[0].enabled).toBe(true);
     expect(toggleEnabled(p, id).classes[0].enabled).toBe(false);
+  });
+});
+
+
+describe('background noise class (FR-PRJ-002, FR-CLS-009)', () => {
+  const p = createProject('audio', (n) => `Lớp ${n}`, 'Tiếng ồn nền');
+
+  it('a new Audio project starts with background noise first, then "Lớp 2"', () => {
+    expect(p.classes.map((c) => [c.name, !!c.background])).toEqual([['Tiếng ồn nền', true], ['Lớp 2', false]]);
+    expect(createProject('image', (n) => `Lớp ${n}`).classes.some((c) => c.background)).toBe(false);
+  });
+
+  it('cannot be deleted or disabled, but can be renamed', () => {
+    const id = p.classes[0].id;
+    expect(removeClass(p, id).project).toBe(p);
+    expect(setEnabled(p, id, false)).toBe(p);
+    expect(toggleEnabled(p, id)).toBe(p);
+    expect(renameClass(p, id, 'Phòng yên lặng').classes[0].name).toBe('Phòng yên lặng');
   });
 });

@@ -3,7 +3,9 @@ import type { NameCheck } from '../core/classes';
 import type { ClassDef, Keypoint } from '../core/project';
 import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
-import { CameraIcon, MoreIcon } from './icons';
+import { AudioIcon, CameraIcon, MoreIcon } from './icons';
+import { AudioCapture } from './AudioCapture';
+import { AUDIO_MIN } from '../core/training';
 import { classColor, SAMPLE_ACCEPT } from './imageInput';
 import { CaptureSheet } from './Modal';
 import { NARROW, useMediaQuery } from './useMediaQuery';
@@ -12,7 +14,7 @@ import type { Person } from './KeypointsOverlay';
 
 const STRIP = 16; // enough to fill the widest card in one row
 
-export type SkipReason = 'unsupported' | 'undecodable' | 'noPerson' | 'nested' | 'packCorrupt' | 'packUnsafe' | 'packTooLarge';
+export type SkipReason = 'unsupported' | 'undecodable' | 'noPerson' | 'notAudioPack' | 'nested' | 'packCorrupt' | 'packUnsafe' | 'packTooLarge';
 export type ImportProgress = { done: number; total: number; added: number; skipped: { name: string; reason: SkipReason }[] };
 
 export type ClassActions = {
@@ -26,7 +28,7 @@ export type ClassActions = {
   onShowReport: () => void;
 };
 
-export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onToggleCapture, onCapture, detect, onCameraLost, onRotated, actions }: {
+export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onToggleCapture, onCapture, detect, audio, onCameraLost, onRotated, actions }: {
   cls: ClassDef;
   disabled: boolean;
   progress?: ImportProgress;
@@ -35,6 +37,8 @@ export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onTog
   onToggleCapture: () => void;
   onCapture: (frame: HTMLCanvasElement) => Promise<Person>;
   detect?: (frame: HTMLCanvasElement) => Promise<Keypoint[] | null>;
+  /** Audio projects (#14): record from the microphone instead of the webcam; packs only (FR-SMP-013). */
+  audio?: { onSamples: (spectrograms: Float32Array[]) => void };
   onCameraLost: () => void;
   onRotated: () => void;
   actions: ClassActions;
@@ -65,7 +69,7 @@ export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onTog
         <span className={`size-2 rounded-full shrink-0 transition-opacity duration-[var(--dur-fast)] ${cls.enabled ? '' : 'opacity-40'}`} style={{ background: classColor(cls.color) }} aria-hidden="true" />
         <ClassName name={cls.name} disabled={disabled} checkName={actions.checkName} onRename={actions.onRename} />
         {!cls.enabled && <span className="shrink-0 px-1.5 py-0.5 rounded-xs hairline text-[12px] text-subtle">{t.classCard.disabled}</span>}
-        <span className="ml-auto shrink-0 text-muted tabular-nums">{fmt(t.classCard.samples, { n: cls.samples.length })}</span>
+        <span className="ml-auto shrink-0 text-muted tabular-nums">{cls.background ? backgroundCount(cls.samples.length, t.audio) : fmt(t.classCard.samples, { n: cls.samples.length })}</span>
         <ClassMenu cls={cls} disabled={disabled} actions={actions} />
       </header>
 
@@ -73,7 +77,7 @@ export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onTog
         {/* Fixed-height, single-row strip: new samples never push the camera frame below it down while recording. */}
         {cls.samples.length === 0 ? (
           <p className="mt-3 h-12 flex items-center px-3 rounded-xs border border-dashed border-[var(--line)] text-[13px] leading-[1.4] text-muted line-clamp-2">
-            {t.classCard.empty}
+            {cls.background ? t.audio.backgroundHint : audio ? t.audio.empty : t.classCard.empty}
           </p>
         ) : (
           <button type="button" disabled={disabled} onClick={actions.onViewAll} aria-label={`${t.classCard.viewAll}: ${fmt(t.classCard.samples, { n: cls.samples.length })}`}
@@ -91,23 +95,25 @@ export function ClassCard({ cls, disabled, progress, onFiles, captureOpen, onTog
 
       {captureOpen && (narrow
         // Phones: the camera needs a big frame, so capture opens as a 90% bottom sheet (UI-SPEC §4.7).
-        ? <CaptureSheet title={cls.name} count={fmt(t.classCard.samples, { n: cls.samples.length })} closeLabel={t.webcam.close} onClose={onToggleCapture}>
-            <WebcamCapture wide disabled={disabled} onCapture={onCapture} detect={detect} color={classColor(cls.color)} onLost={onCameraLost} onRotated={onRotated} />
+        ? <CaptureSheet title={cls.name} count={fmt(t.classCard.samples, { n: cls.samples.length })} closeLabel={audio ? t.audio.close : t.webcam.close} onClose={onToggleCapture}>
+            {audio ? <AudioCapture wide disabled={disabled} onSamples={audio.onSamples} onLost={onCameraLost} />
+              : <WebcamCapture wide disabled={disabled} onCapture={onCapture} detect={detect} color={classColor(cls.color)} onLost={onCameraLost} onRotated={onRotated} />}
           </CaptureSheet>
-        : <WebcamCapture disabled={disabled} onCapture={onCapture} detect={detect} color={classColor(cls.color)} onLost={onCameraLost} onRotated={onRotated} />)}
+        : audio ? <AudioCapture disabled={disabled} onSamples={audio.onSamples} onLost={onCameraLost} />
+          : <WebcamCapture disabled={disabled} onCapture={onCapture} detect={detect} color={classColor(cls.color)} onLost={onCameraLost} onRotated={onRotated} />)}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" disabled={disabled && !captureOpen} onClick={onToggleCapture} aria-expanded={captureOpen}
           className={`inline-flex items-center gap-2 min-h-11 px-4 rounded-pill press disabled:opacity-40 disabled:pointer-events-none
             ${captureOpen ? 'bg-accent/15 text-accent-soft' : 'bg-tint/5 hover:bg-tint/10 text-fg'}`}>
-          <CameraIcon className="size-4" />
-          {captureOpen ? t.webcam.close : t.webcam.open}
+          {audio ? <AudioIcon className="size-4" /> : <CameraIcon className="size-4" />}
+          {audio ? (captureOpen ? t.audio.close : t.audio.open) : captureOpen ? t.webcam.close : t.webcam.open}
         </button>
         <button type="button" disabled={disabled || busy} onClick={() => input.current?.click()}
           className="min-h-11 px-4 rounded-pill bg-tint/5 hover:bg-tint/10 text-fg press disabled:opacity-40 disabled:pointer-events-none">
-          {t.classCard.upload}
+          {audio ? t.audio.uploadPack : t.classCard.upload}
         </button>
-        <input ref={input} type="file" multiple accept={SAMPLE_ACCEPT} hidden
+        <input ref={input} type="file" multiple accept={audio ? '.zip,application/zip' : SAMPLE_ACCEPT} hidden
           onChange={(e) => { onFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
         <span role="status" aria-live="polite" className="text-muted">
           {busy && fmt(t.classCard.processing, { done: progress.done, total: progress.total })}
@@ -198,12 +204,17 @@ function ClassMenu({ cls, disabled, actions }: { cls: ClassDef; disabled: boolea
       </button>
       {open && (
         <ul role="menu" className="absolute right-0 top-full mt-1 z-20 min-w-[200px] py-1 bg-surface rounded-md hairline shadow-panel motion-safe:animate-rise">
-          {item(cls.enabled ? t.classCard.disable : t.classCard.enable, actions.onToggleEnabled)}
+          {!cls.background && item(cls.enabled ? t.classCard.disable : t.classCard.enable, actions.onToggleEnabled)}
           {item(t.classCard.downloadPack, actions.onDownloadPack, false, cls.samples.length === 0)}
           {item(t.classCard.clearAll, actions.onClearAll, true, cls.samples.length === 0)}
-          {item(t.classCard.delete, actions.onDelete, true)}
+          {!cls.background && item(t.classCard.delete, actions.onDelete, true)}
         </ul>
       )}
     </div>
   );
+}
+
+/** UI-SPEC: background noise counts seconds, with its progress towards the 20 needed ("12/20 giây"). */
+function backgroundCount(n: number, tt: { seconds: string; secondsOf: string }) {
+  return n < AUDIO_MIN.backgroundSeconds ? fmt(tt.secondsOf, { n, need: AUDIO_MIN.backgroundSeconds }) : fmt(tt.seconds, { n });
 }

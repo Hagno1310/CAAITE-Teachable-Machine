@@ -47,3 +47,40 @@ describe('reading a pack (FR-SMP-006)', () => {
     expect(readSamplePack(many, { maxEntries: 5, maxTotalBytes: 1e9 })).toEqual({ ok: false, error: 'tooLarge' });
   });
 });
+
+import { readAudioPack, writeAudioPack } from './samplePack';
+import { SPECTROGRAM_SIZE } from './speech';
+
+describe('audio sample packs (FR-SMP-013)', () => {
+  const spec = (v: number) => Float32Array.from({ length: SPECTROGRAM_SIZE }, (_, i) => v + (i % 9));
+
+  it('round-trips the spectrograms of a class, in order', () => {
+    const r = readAudioPack(writeAudioPack([spec(-50), spec(-20)]));
+    if (!r.ok) throw new Error(r.error);
+    expect(r.spectrograms.map((s) => s.data)).toEqual([spec(-50), spec(-20)]);
+    expect(r.skipped).toEqual([]);
+  });
+
+  it('only takes packs the app made: an image pack or a plain zip is refused', () => {
+    expect(readAudioPack(writeSamplePack([Uint8Array.from([0xff, 0xd8, 0xff, 0xd9])]))).toEqual({ ok: false, error: 'notAudioPack' });
+    expect(readAudioPack(zipSync({ 'clap.wav': new Uint8Array(10) }))).toEqual({ ok: false, error: 'notAudioPack' });
+  });
+
+  it('reports a spectrogram of the wrong size instead of taking it', () => {
+    const files = unzipSync(writeAudioPack([spec(-50), spec(-20)]));
+    files['sample-0002.bin'] = new Uint8Array(8);
+    const r = readAudioPack(zipSync(files));
+    if (!r.ok) throw new Error(r.error);
+    expect(r.spectrograms).toHaveLength(1);
+    expect(r.skipped).toEqual([{ name: 'sample-0002.bin', reason: 'unsupported' }]);
+  });
+
+  it('reports a spectrogram holding NaN or Infinity (it would poison training)', () => {
+    const bad = spec(-50);
+    bad[7] = NaN;
+    const r = readAudioPack(writeAudioPack([bad, spec(-20)]));
+    if (!r.ok) throw new Error(r.error);
+    expect(r.spectrograms).toHaveLength(1);
+    expect(r.skipped).toEqual([{ name: 'sample-0001.bin', reason: 'unsupported' }]);
+  });
+});

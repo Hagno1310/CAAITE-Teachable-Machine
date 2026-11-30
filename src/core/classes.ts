@@ -31,8 +31,10 @@ export function addClass(p: Project, className: (n: number) => string): Project 
 }
 
 export const renameClass = (p: Project, id: string, name: string) => mapClass(p, id, (c) => ({ ...c, name }));
-export const setEnabled = (p: Project, id: string, enabled: boolean) => mapClass(p, id, (c) => ({ ...c, enabled }));
-export const toggleEnabled = (p: Project, id: string) => mapClass(p, id, (c) => ({ ...c, enabled: !c.enabled }));
+// FR-CLS-009: the background-noise class stays enabled (and, below, cannot be removed).
+export const setEnabled = (p: Project, id: string, enabled: boolean) => (isBackground(p, id) ? p : mapClass(p, id, (c) => ({ ...c, enabled })));
+export const toggleEnabled = (p: Project, id: string) => (isBackground(p, id) ? p : mapClass(p, id, (c) => ({ ...c, enabled: !c.enabled })));
+const isBackground = (p: Project, id: string) => !!p.classes.find((c) => c.id === id)?.background;
 export const clearSamples = (p: Project, id: string) => mapClass(p, id, (c) => ({ ...c, samples: [] }));
 export const addSample = (p: Project, id: string, sample: Sample) => mapClass(p, id, (c) => ({ ...c, samples: [...c.samples, sample] }));
 
@@ -41,6 +43,7 @@ export type RemovedSample = { classId: string; sample: Sample; index: number };
 
 export function removeClass(p: Project, id: string): { project: Project; removed: RemovedClass } {
   const index = p.classes.findIndex((c) => c.id === id);
+  if (p.classes[index]?.background) return { project: p, removed: { cls: p.classes[index], index } }; // FR-CLS-009
   return { project: { ...p, classes: p.classes.filter((c) => c.id !== id) }, removed: { cls: p.classes[index], index } };
 }
 

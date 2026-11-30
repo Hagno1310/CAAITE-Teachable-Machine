@@ -3,6 +3,6 @@
 export const PROJECT_TYPES = ['image', 'pose', 'audio'] as const;
 export type ProjectType = (typeof PROJECT_TYPES)[number];
 
-const ENABLED: Record<ProjectType, boolean> = { image: true, pose: true, audio: false };
+const ENABLED: Record<ProjectType, boolean> = { image: true, pose: true, audio: true };
 
 export const enabledProjectTypes = (): ProjectType[] => PROJECT_TYPES.filter((t) => ENABLED[t]);

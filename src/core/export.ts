@@ -5,6 +5,7 @@ import type { TrainedModel } from './classifier';
 import type { Embedder } from './embedder';
 import { INPUT_SIZE } from './image';
 import { POSENET_SETTINGS } from './pose';
+import type { SpeechEmbedder } from './speech';
 
 export type ModelPackage = { 'model.json': string; 'weights.bin': ArrayBuffer; 'metadata.json': string };
 
@@ -28,6 +29,17 @@ export async function exportPosePackage(model: TrainedModel, labels: string[]): 
 }
 
 const TM_POSE_PACKAGE = { packageName: '@teachablemachine/pose', packageVersion: '0.8.6', tmVersion: '2.4.10' };
+
+/** Audio (#14): one model, truncated Speech Commands base + head, for speechCommands.create('BROWSER_FFT', undefined,
+ *  model.json, metadata.json) of @tensorflow-models/speech-commands 0.4.0 — it reads only `wordLabels`. */
+export async function exportAudioPackage(speech: SpeechEmbedder, model: TrainedModel, labels: string[]): Promise<ModelPackage> {
+  let combined = stacked.get(model);
+  if (!combined) stacked.set(model, (combined = tf.sequential({ layers: [speech.base, model.head] })));
+  return {
+    ...(await layersFiles(combined)),
+    'metadata.json': JSON.stringify({ tfjsSpeechCommandsVersion: '0.4.0', modelName: 'tm-my-audio-model', timeStamp: new Date().toISOString(), wordLabels: labels }),
+  };
+}
 
 function metadata(pkg: typeof TM_PACKAGE, modelName: string, labels: string[], extra: object): string {
   return JSON.stringify({ tfjsVersion: tf.version.tfjs, ...pkg, timeStamp: new Date().toISOString(), userMetadata: {}, modelName, labels, ...extra });

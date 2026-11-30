@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS, loadHead, predict, serializeHead, trainClassifier } f
 import type { Project } from './project';
 import { readProjectFile, SCHEMA_VERSION, writeProjectFile, type ProjectFile } from './projectFile';
 import { seededRandom } from './training';
+import { SPECTROGRAM_SIZE } from './speech';
 
 beforeAll(async () => { await tf.setBackend('cpu'); });
 
@@ -78,6 +79,46 @@ describe('pose keypoints (#13)', () => {
     expect(readProjectFile(zipSync(files))).toEqual({ ok: false, error: 'corrupt' });
     files['samples/c1/s1.json'] = strToU8('not json');
     expect(readProjectFile(zipSync(files))).toEqual({ ok: false, error: 'corrupt' });
+  });
+});
+
+describe('audio samples (#14, ADR-0004)', () => {
+  const spec = (v: number) => Float32Array.from({ length: SPECTROGRAM_SIZE }, (_, i) => v - (i % 50));
+  const audio = () => fileWith({ projectType: 'audio', classes: [
+    { id: 'bg', name: 'Tiếng ồn nền', color: 1, enabled: true, background: true, samples: [{ id: 'n1', jpeg: jpeg(1), spectrogram: spec(-60) }] },
+    { id: 'c2', name: 'Vỗ tay', color: 2, enabled: true, samples: [{ id: 'a1', jpeg: jpeg(2), spectrogram: spec(-20) }] },
+  ] });
+
+  it('keeps each spectrogram exactly (samples/<class>/<sample>.bin) and which class is background noise', () => {
+    const files = unzipSync(writeProjectFile(audio(), '0.1.0'));
+    expect(files['samples/bg/n1.bin'].byteLength).toBe(SPECTROGRAM_SIZE * 4);
+    const r = readProjectFile(writeProjectFile(audio(), '0.1.0'));
+    expect(r).toEqual({ ok: true, file: audio() });
+  });
+
+  it('refuses a spectrogram of the wrong size, and background noise anywhere but first in an Audio project', () => {
+    const files = unzipSync(writeProjectFile(audio(), '0.1.0'));
+    files['samples/c2/a1.bin'] = new Uint8Array(12);
+    expect(readProjectFile(zipSync(files))).toEqual({ ok: false, error: 'corrupt' });
+    const moved = audio();
+    moved.classes.reverse();
+    expect(readProjectFile(writeProjectFile(moved, '0.1.0'))).toEqual({ ok: false, error: 'corrupt' });
+    expect(readProjectFile(writeProjectFile({ ...audio(), projectType: 'image' }, '0.1.0'))).toEqual({ ok: false, error: 'corrupt' });
+  });
+
+  it('refuses an Audio file without background noise, an Audio sample without its spectrogram, and non-finite values', () => {
+    const noBg = audio();
+    noBg.classes[0] = { ...noBg.classes[0], background: undefined };
+    expect(readProjectFile(writeProjectFile(noBg, '0.1.0'))).toEqual({ ok: false, error: 'corrupt' });
+    const files = unzipSync(writeProjectFile(audio(), '0.1.0'));
+    const { ['samples/c2/a1.bin']: _drop, ...rest } = files;
+    expect(readProjectFile(zipSync(rest))).toEqual({ ok: false, error: 'corrupt' });
+    const nan = audio();
+    nan.classes[1].samples[0].spectrogram![3] = Infinity;
+    expect(readProjectFile(writeProjectFile(nan, '0.1.0'))).toEqual({ ok: false, error: 'corrupt' });
+    const imageWithBin = fileWith();
+    imageWithBin.classes[0].samples[0] = { ...imageWithBin.classes[0].samples[0], spectrogram: Float32Array.from({ length: SPECTROGRAM_SIZE }) };
+    expect(readProjectFile(writeProjectFile(imageWithBin, '0.1.0'))).toEqual({ ok: false, error: 'corrupt' });
   });
 });
 

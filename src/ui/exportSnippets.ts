@@ -1,11 +1,54 @@
 // Code snippets for the exported TF.js package (FR-EXP-003).
-// Adapted from googlecreativelab/teachablemachine-community snippets/markdown/{image,pose}/tensorflowjs (Apache-2.0):
+// Adapted from googlecreativelab/teachablemachine-community snippets/markdown/{image,pose,audio}/tensorflowjs (Apache-2.0):
 // library versions are pinned to the ones our compatibility test uses, and the model URL points at the
 // unzipped package next to the HTML file instead of a hosted model.
 
 export const SNIPPET_SOURCE = 'github.com/googlecreativelab/teachablemachine-community';
 
 export const SNIPPETS = {
+  audio: `<div>Teachable Machine Audio Model</div>
+<button type="button" onclick="init()">Start</button>
+<div id="label-container"></div>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/speech-commands@0.4.0/dist/speech-commands.min.js"></script>
+<script type="text/javascript">
+    // Unzip tm-my-audio-model.zip into a folder "my_model" next to this file,
+    // then serve the folder over http (e.g. "npx serve"); browsers block file:// fetches.
+    // The model was trained on 44.1 kHz audio: results are best where the microphone runs at 44.1 kHz.
+    const URL = "./my_model/";
+
+    async function createModel() {
+        const recognizer = speechCommands.create(
+            "BROWSER_FFT", // fourier transform type, not useful to change
+            undefined, // speech commands vocabulary feature, not useful for your models
+            URL + "model.json",
+            URL + "metadata.json");
+        await recognizer.ensureModelLoaded();
+        return recognizer;
+    }
+
+    async function init() {
+        const recognizer = await createModel();
+        const classLabels = recognizer.wordLabels(); // the class names, in output order
+        const labelContainer = document.getElementById("label-container");
+        for (let i = 0; i < classLabels.length; i++) {
+            labelContainer.appendChild(document.createElement("div"));
+        }
+
+        // listen() takes the microphone and calls back with the scores of each class.
+        recognizer.listen(result => {
+            for (let i = 0; i < classLabels.length; i++) {
+                labelContainer.childNodes[i].innerHTML = classLabels[i] + ": " + result.scores[i].toFixed(2);
+            }
+        }, {
+            includeSpectrogram: true, // in case listen should return result.spectrogram
+            probabilityThreshold: 0.75,
+            invokeCallbackOnNoiseAndUnknown: true,
+            overlapFactor: 0.50 // probably want between 0.5 and 0.75
+        });
+        // Stop the recognition in 5 seconds: setTimeout(() => recognizer.stopListening(), 5000);
+    }
+</script>`,
   pose: `<div>Teachable Machine Pose Model</div>
 <button type="button" onclick="init()">Start</button>
 <div><canvas id="canvas"></canvas></div>
@@ -164,8 +207,9 @@ export const SNIPPETS = {
 
 export type SnippetKind = keyof typeof SNIPPETS;
 
-/** Tabs per project type: @teachablemachine/pose has no ml5 (p5.js) snippet. */
-export const SNIPPET_TABS: Record<'image' | 'pose', { kind: SnippetKind; label: string }[]> = {
+/** Tabs per project type: only Image has an ml5 (p5.js) snippet. */
+export const SNIPPET_TABS: Record<'image' | 'pose' | 'audio', { kind: SnippetKind; label: string }[]> = {
   image: [{ kind: 'javascript', label: 'JavaScript' }, { kind: 'p5js', label: 'p5.js' }],
   pose: [{ kind: 'pose', label: 'JavaScript' }],
+  audio: [{ kind: 'audio', label: 'JavaScript' }],
 };

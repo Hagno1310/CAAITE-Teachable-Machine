@@ -8,6 +8,8 @@ const MODELS = {
   'mobilenet_v2_035_224': ['https://storage.googleapis.com/teachable-machine-models/mobilenet_v2_weights_tf_dim_ordering_tf_kernels_0.35_224_no_top', 'model.json'],
   // Pose (#13): PoseNet MobileNetV1 0.75, output stride 16 — the checkpoint @teachablemachine/pose loads.
   'posenet_mobilenet_075_stride16': ['https://storage.googleapis.com/tfjs-models/savedmodel/posenet/mobilenet/float/075', 'model-stride16.json'],
+  // Audio (#14): Speech Commands BROWSER_FFT 18w — the base @tensorflow-models/speech-commands 0.4.0 transfers from.
+  'speech_commands_18w': ['https://storage.googleapis.com/tfjs-models/tfjs/speech-commands/v0.4/browser_fft/18w', 'model.json'],
 };
 
 for (const [name, [base, jsonName]] of Object.entries(MODELS)) {

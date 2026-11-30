@@ -6,6 +6,9 @@ import type { Keypoint } from '../core/project';
 import { classColor, grabFrame, IMAGE_ACCEPT, imageFileToCanvas, thumbnail } from './imageInput';
 import { PersonOverlay, type Person } from './KeypointsOverlay';
 import { useCamera } from './useCamera';
+import { MicState, pushFrame, Spectrogram } from './AudioCapture';
+import { useMicrophone } from './useMicrophone';
+import { SPECTROGRAM_SIZE, SPEECH } from '../core/speech';
 
 export type ClassMeta = { id: string; name: string; color: number };
 type Source = 'webcam' | 'file';
@@ -15,9 +18,11 @@ const PREDICT_INTERVAL_MS = 1000 / 15;
 export type Classify = (frame: HTMLCanvasElement) => Promise<{ values: number[]; keypoints?: Keypoint[] | null }>;
 
 /** Preview (UI-SPEC §4.6). `classify` returns confidences in `classes` order; null classes = no model yet. */
-export function PreviewPanel({ classes, classify, cameraBusy, onExport }: {
+export function PreviewPanel({ classes, classify, classifyAudio, cameraBusy, onExport }: {
   classes: ClassMeta[] | null;
   classify: Classify;
+  /** Audio projects (#14): the live microphone replaces webcam/file. */
+  classifyAudio?: (spectrogram: Float32Array) => Promise<number[]>;
   /** A class card is capturing: one camera opener at a time (exclusive on Android). */
   cameraBusy: boolean;
   onExport: () => void;
@@ -37,6 +42,12 @@ export function PreviewPanel({ classes, classify, cameraBusy, onExport }: {
       </div>
       {!hasModel ? (
         <p className="mt-3 text-muted leading-[1.45]">{t.preview.noModel}</p>
+      ) : classifyAudio ? (
+        <>
+          {cameraBusy ? <p className="mt-4 text-muted leading-[1.45]">{t.preview.cameraInCapture}</p>
+            : <AudioPreview classes={classes} classify={classifyAudio} on={cameraOn} onToggle={() => setCameraOn((v) => !v)} />}
+          <button type="button" onClick={onExport} className="md:hidden mt-5 w-full min-h-12 rounded-pill bg-cta text-on-cta press">{t.export.open}</button>
+        </>
       ) : (
         <>
           <div role="radiogroup" aria-label={t.preview.source} className="mt-4 inline-grid grid-cols-2 gap-1 p-1 rounded-pill bg-raised">
@@ -108,6 +119,43 @@ function WebcamPreview({ classes, classify, on, onToggle }: { classes: ClassMeta
     </div>
   );
 }
+
+/** Live microphone (FR-PRV-002, Audio): like speech-commands listen() with overlapFactor 0.5 — a prediction every
+ *  22 frames on the last 43, zero-padded at the front until the first second has been heard. */
+function AudioPreview({ classes, classify, on, onToggle }: { classes: ClassMeta[]; classify: (s: Float32Array) => Promise<number[]>; on: boolean; onToggle: () => void }) {
+  const { t } = useI18n();
+  const [shown, setShown] = useState<number[]>([]);
+  const frames = useRef<Float32Array[]>([]);
+  const since = useRef(0);
+  const busy = useRef(false);
+  const run = useRef(classify);
+  run.current = classify;
+  const mic = useMicrophone(on, (frame) => {
+    pushFrame(frames, frame, SPEECH.frames * 2);
+    if (++since.current < STEP_FRAMES || busy.current) return;
+    since.current = 0;
+    const last = frames.current.slice(-SPEECH.frames);
+    const spec = new Float32Array(SPECTROGRAM_SIZE);
+    last.forEach((f, i) => spec.set(f, (SPEECH.frames - last.length + i) * SPEECH.bins));
+    busy.current = true;
+    run.current(spec).then(setShown, () => {}).finally(() => { busy.current = false; });
+  });
+  return (
+    <div className="mt-4">
+      <button type="button" onClick={onToggle} aria-pressed={on} className="mb-3 min-h-11 px-4 rounded-pill bg-tint/5 hover:bg-tint/10 press">
+        {on ? t.audio.micOff : t.audio.micOn}
+      </button>
+      {on ? (
+        <div className="relative max-w-[360px]">
+          <Spectrogram frames={frames} label={t.audio.spectrogram} />
+          <MicState status={mic.status} retry={mic.retry} />
+        </div>
+      ) : <p className="text-muted">{t.audio.micIsOff}</p>}
+      {on && mic.status.kind === 'live' && shown.length === classes.length && <Bars classes={classes} values={shown} />}
+    </div>
+  );
+}
+const STEP_FRAMES = Math.round(SPEECH.frames * (1 - 0.5)); // overlapFactor 0.5 → 22 frames
 
 function FilePreview({ classes, classify }: { classes: ClassMeta[]; classify: Classify }) {
   const { t } = useI18n();

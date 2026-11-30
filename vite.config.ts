@@ -23,5 +23,6 @@ export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss(), cspPlugin()],
   define: { __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version) },
-  test: { include: ['src/**/*.test.ts'], environment: 'node' },
+  // TF.js trains real models on the CPU backend; with every file in parallel, 5 s is too tight for the heavier ones.
+  test: { include: ['src/**/*.test.ts'], environment: 'node', testTimeout: 30_000 },
 });

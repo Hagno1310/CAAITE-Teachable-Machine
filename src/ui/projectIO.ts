@@ -27,8 +27,8 @@ export async function toProjectFile(project: Project, settings: TrainingSettings
     projectType: project.type,
     settings,
     classes: project.classes.map((c) => ({
-      id: c.id, name: c.name, color: c.color, enabled: c.enabled,
-      samples: c.samples.map((s) => ({ id: s.id, jpeg: dataUrlToBytes(s.thumb), ...(s.keypoints ? { keypoints: s.keypoints } : {}) })),
+      id: c.id, name: c.name, color: c.color, enabled: c.enabled, ...(c.background ? { background: true } : {}),
+      samples: c.samples.map((s) => ({ id: s.id, jpeg: dataUrlToBytes(s.thumb), ...(s.keypoints ? { keypoints: s.keypoints } : {}), ...(s.spectrogram ? { spectrogram: s.spectrogram } : {}) })),
     })),
     model: model ? { classIds: model.classIds, stale: status === 'stale', artifacts: await serializeHead(model) } : null,
   };
@@ -37,7 +37,7 @@ export async function toProjectFile(project: Project, settings: TrainingSettings
 /** Decodes the stored JPEGs and recomputes every embedding (ADR-0004), reporting progress per sample. */
 export async function fromProjectFile(
   file: ProjectFile,
-  extract: (canvas: HTMLCanvasElement) => Promise<Features>,
+  extract: (input: HTMLCanvasElement | Float32Array) => Promise<Features>,
   onProgress: (done: number, total: number) => void,
   isCancelled: () => boolean,
 ): Promise<{ project: Project; model: TrainedModel | null } | null> {
@@ -49,6 +49,12 @@ export async function fromProjectFile(
     const samples: Project['classes'][number]['samples'] = [];
     for (const s of c.samples) {
       if (isCancelled()) return null;
+      if (s.spectrogram) { // Audio: the stored spectrogram is the input; the JPEG is only its picture
+        samples.push({ id: s.id, thumb: bytesToDataUrl(s.jpeg), embedding: (await extract(s.spectrogram)).embedding, spectrogram: s.spectrogram });
+        onProgress(++done, total);
+        await tf.nextFrame();
+        continue;
+      }
       const bitmap = await createImageBitmap(new Blob([s.jpeg as BlobPart], { type: 'image/jpeg' }));
       const canvas = Object.assign(document.createElement('canvas'), { width: INPUT_SIZE, height: INPUT_SIZE });
       canvas.getContext('2d')!.drawImage(bitmap, 0, 0, INPUT_SIZE, INPUT_SIZE);
@@ -60,7 +66,7 @@ export async function fromProjectFile(
       onProgress(++done, total);
       await tf.nextFrame();
     }
-    classes.push({ id: c.id, name: c.name, color: c.color, enabled: c.enabled, samples });
+    classes.push({ id: c.id, name: c.name, color: c.color, enabled: c.enabled, ...(c.background ? { background: true } : {}), samples });
   }
   const model = file.model ? await loadHead(file.model.artifacts, file.model.classIds) : null;
   return { project: { type: file.projectType, classes }, model };

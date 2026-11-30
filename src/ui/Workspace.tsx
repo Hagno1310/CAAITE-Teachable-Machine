@@ -27,8 +27,8 @@ import { fmt } from './i18n/fmt';
 import { useI18n } from './i18n/I18nProvider';
 import { BackIcon, PlusIcon } from './icons';
 import { ConfirmDialog, ImportReportDialog, SamplesDrawer, UnsavedDialog } from './Modal';
-import { readSamplePack, writeSamplePack } from '../core/samplePack';
-import { imageFileToCanvas, thumbnail } from './imageInput';
+import { readAudioPack, readSamplePack, writeAudioPack, writeSamplePack } from '../core/samplePack';
+import { imageFileToCanvas, spectrogramThumb, thumbnail } from './imageInput';
 import { PreviewPanel, type ClassMeta } from './PreviewPanel';
 import { ProjectMenu } from './ProjectMenu';
 import { dataUrlToBytes, fromProjectFile, pickProject, toProjectFile, type OpenedProject } from './projectIO';
@@ -50,7 +50,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
 }) {
   const { t } = useI18n();
   const className = useCallback((n: number) => fmt(t.workspace.className, { n }), [t]);
-  const [project, update] = useReducer(apply, undefined, () => (opened ? { type, classes: [] } : createProject(type, className)));
+  const [project, update] = useReducer(apply, undefined, () => (opened ? { type, classes: [] } : createProject(type, className, t.audio.background)));
   const [name, setName] = useState(opened?.name ?? t.project.untitled);
   const savedName = useRef(name); // a rename is an unsaved change too
   const target = useRef<SaveTarget | undefined>(opened?.target);
@@ -137,7 +137,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
       }, () => {
         if (cancelled) return;
         // FR-PRJ-006: a file that fails while loading must not stay attached: Ctrl+S would overwrite it with nothing.
-        const fresh = createProject(type, className);
+        const fresh = createProject(type, className, t.audio.background);
         update(() => fresh);
         target.current = undefined;
         setName(t.project.untitled);
@@ -171,10 +171,10 @@ export function Workspace({ type, opened, onExit, onOpen }: {
   // What was last saved/opened; anything different is an unsaved change (FR-PRJ-005).
   const saved = useRef<{ project: Project; settings: TrainingSettings; model: TrainedModel | null }>({ project, settings, model: null });
 
-  const extract = useCallback(async (canvas: HTMLCanvasElement) => {
+  const extract = useCallback(async (input: HTMLCanvasElement | Float32Array) => {
     const e = extractor.current;
     if (!e) throw new Error('base model unavailable');
-    return e.extract(canvas);
+    return e.extract(input);
   }, []);
 
   /** Adds the frame as a sample. Pose: a frame without a (clear enough) person is not added (FR-SMP-010) and
@@ -202,8 +202,43 @@ export function Workspace({ type, opened, onExit, onOpen }: {
     return { images, skipped };
   }
 
+  /** Audio (#14): 1-second spectrograms become samples; the spectrogram is kept for .tmc and sample packs. */
+  const addSpectrograms = useCallback(async (classId: string, spectrograms: Float32Array[]) => {
+    for (const spectrogram of spectrograms) {
+      const { embedding } = await extract(spectrogram);
+      if (!alive.current) return;
+      update((p) => ops.addSample(p, classId, { id: newId(), thumb: spectrogramThumb(spectrogram), embedding, spectrogram }));
+      await tf.nextFrame();
+    }
+  }, [extract]);
+
+  /** Audio imports only sample packs this app made (FR-SMP-013); everything else is reported. */
+  async function addAudioPacks(classId: string, dropped: File[]) {
+    const progress: ImportProgress = { done: 0, total: dropped.length, added: 0, skipped: [] };
+    setImports((s) => ({ ...s, [classId]: { ...progress } }));
+    for (const f of dropped) {
+      if (!alive.current || deletedClasses.current.has(classId)) return;
+      const r = /\.zip$/i.test(f.name) || f.type === 'application/zip' ? readAudioPack(new Uint8Array(await f.arrayBuffer().catch(() => new ArrayBuffer(0)))) : null;
+      if (!r || (!r.ok && r.error === 'notAudioPack')) progress.skipped.push({ name: f.name, reason: 'notAudioPack' });
+      else if (!r.ok) progress.skipped.push({ name: f.name, reason: r.error === 'unsafe' ? 'packUnsafe' : r.error === 'tooLarge' ? 'packTooLarge' : 'packCorrupt' });
+      else {
+        try {
+          await addSpectrograms(classId, r.spectrograms.map((s) => s.data));
+          progress.added += r.spectrograms.length;
+        } catch {
+          progress.skipped.push({ name: f.name, reason: 'packCorrupt' });
+        }
+        r.skipped.forEach((s) => progress.skipped.push({ name: `${f.name}/${s.name}`, reason: s.reason }));
+      }
+      progress.done++;
+      setImports((s) => ({ ...s, [classId]: { ...progress } }));
+    }
+    finishImport(classId, progress);
+  }
+
   async function addFiles(classId: string, dropped: File[]) {
     if (!extractor.current || dropped.length === 0) return;
+    if (type === 'audio') return addAudioPacks(classId, dropped);
     // Busy from the first moment, so the card refuses a second import while packs are still being read.
     setImports((s) => ({ ...s, [classId]: { done: 0, total: dropped.length, added: 0, skipped: [] } }));
     const { images: files, skipped } = await expandPacks(dropped);
@@ -228,6 +263,10 @@ export function Workspace({ type, opened, onExit, onOpen }: {
       setImports((s) => ({ ...s, [classId]: { ...progress } }));
       await tf.nextFrame(); // one sample per frame keeps input responsive (NFR-PERF-003)
     }
+    finishImport(classId, progress);
+  }
+
+  function finishImport(classId: string, progress: ImportProgress) {
     // A class deleted mid-import: deleteClass already cleared its progress; writing it back would block Train.
     if (!alive.current || deletedClasses.current.has(classId)) return;
     setImports((s) => ({ ...s, [classId]: { ...progress } }));
@@ -249,7 +288,7 @@ export function Workspace({ type, opened, onExit, onOpen }: {
   async function downloadPack(classId: string) {
     const c = latestProject.current.classes.find((x) => x.id === classId);
     if (!c || c.samples.length === 0) return;
-    const bytes = writeSamplePack(c.samples.map((s) => dataUrlToBytes(s.thumb)));
+    const bytes = type === 'audio' ? writeAudioPack(c.samples.flatMap((s) => (s.spectrogram ? [s.spectrogram] : []))) : writeSamplePack(c.samples.map((s) => dataUrlToBytes(s.thumb)));
     await saveFile(bytes, safeFileName(c.name, 'zip'), 'zip', t.classCard.packType).catch((e) =>
       pushToast({ message: fmt(t.project.saveFailed, { message: e instanceof Error ? e.message : String(e) }) }));
   }
@@ -259,10 +298,23 @@ export function Workspace({ type, opened, onExit, onOpen }: {
     setPendingFrames((n) => n + 1);
     return addSample(classId, frame).catch(() => undefined).finally(() => alive.current && setPendingFrames((n) => n - 1));
   }, [addSample]);
+  // Audio: split recordings count as frames still being embedded, so Train waits for them (a snapshot taken
+  // mid-way would train on fewer samples and come out stale).
+  const captureAudio = (classId: string, spectrograms: Float32Array[]) => {
+    setPendingFrames((n) => n + spectrograms.length);
+    addSpectrograms(classId, spectrograms).catch(() => {}).finally(() => alive.current && setPendingFrames((n) => n - spectrograms.length));
+  };
   // Pose: between captures the capture view keeps showing the detected person (FR-PRV-005).
   const detect = type === 'pose' ? (frame: HTMLCanvasElement) => extract(frame).then((f) => f.keypoints ?? null) : undefined;
 
   // Reads the current model after the embedding resolves, so a retrain mid-flight never hits a disposed head.
+  const classifyAudio = useCallback(async (spectrogram: Float32Array) => {
+    const { embedding } = await extract(spectrogram);
+    const m = modelRef.current;
+    if (!m) throw new Error('no model');
+    return predict(m, embedding);
+  }, [extract]);
+
   const classify = useCallback(async (frame: HTMLCanvasElement) => {
     const { embedding, keypoints } = await extract(frame);
     const m = modelRef.current;
@@ -494,7 +546,8 @@ export function Workspace({ type, opened, onExit, onOpen }: {
               captureOpen={captureFor === c.id}
               onToggleCapture={() => setCaptureFor((id) => (id === c.id ? null : c.id))}
               onCapture={captureInto(c.id)} detect={detect}
-              onCameraLost={() => { setCaptureFor(null); pushToast({ message: t.webcam.lost }); }}
+              audio={type === 'audio' ? { onSamples: (specs) => captureAudio(c.id, specs) } : undefined}
+              onCameraLost={() => { setCaptureFor(null); pushToast({ message: type === 'audio' ? t.audio.lost : t.webcam.lost }); }}
               onRotated={() => pushToast({ message: t.webcam.rotated })}
               actions={{
                 checkName: (input) => ops.checkClassName(input, project.classes, c.id),
@@ -529,12 +582,12 @@ export function Workspace({ type, opened, onExit, onOpen }: {
         <div data-flow-scroll className={`relative md:max-lg:col-start-2 lg:sticky lg:top-12 lg:h-[calc(100dvh-48px)] lg:flex lg:flex-col lg:overflow-y-auto lg:py-6 lg:px-8 lg:-mx-8 ${shown(3)}`}>
           <div className="lg:my-auto">
           {/* On a phone the preview is off-screen outside step ③: keep its camera closed there too. */}
-          <PreviewPanel classes={classMeta} classify={classify} cameraBusy={captureFor !== null || (narrow && step !== 3)} onExport={() => setExportOpen(true)} />
+          <PreviewPanel classes={classMeta} classify={classify} classifyAudio={type === 'audio' ? classifyAudio : undefined} cameraBusy={captureFor !== null || (narrow && step !== 3)} onExport={() => setExportOpen(true)} />
           </div>
         </div>
       </main>
 
-      <ExportDialog open={exportOpen} type={type === 'pose' ? 'pose' : 'image'} onClose={() => setExportOpen(false)}
+      <ExportDialog open={exportOpen} type={type} onClose={() => setExportOpen(false)}
         stale={status === 'stale'}
         build={() => {
           const e = extractor.current, m = modelRef.current;

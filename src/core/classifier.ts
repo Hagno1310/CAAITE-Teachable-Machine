@@ -48,11 +48,14 @@ export async function trainClassifier(project: Project, settings: TrainingSettin
     tf.oneHot(tf.tensor1d(rows.map(([, l]) => l), 'int32'), classes.length).toFloat(),
   ] as const);
 
+  // Image/Pose: Teachable Machine's dense(100) + softmax. Audio: speech-commands' transfer head, one softmax Dense.
   const head = tf.sequential({
-    layers: [
-      tf.layers.dense({ inputShape: [dim], units: 100, activation: 'relu', kernelInitializer: 'varianceScaling', useBias: true }),
-      tf.layers.dense({ units: classes.length, activation: 'softmax', kernelInitializer: 'varianceScaling', useBias: false }),
-    ],
+    layers: project.type === 'audio'
+      ? [tf.layers.dense({ inputShape: [dim], units: classes.length, activation: 'softmax' })]
+      : [
+        tf.layers.dense({ inputShape: [dim], units: 100, activation: 'relu', kernelInitializer: 'varianceScaling', useBias: true }),
+        tf.layers.dense({ units: classes.length, activation: 'softmax', kernelInitializer: 'varianceScaling', useBias: false }),
+      ],
   });
   const optimizer = tf.train.adam(settings.learningRate);
   head.compile({ optimizer, loss: 'categoricalCrossentropy', metrics: ['accuracy'] });

@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { predict, trainClassifier, DEFAULT_SETTINGS } from './classifier';
 import { loadImageEmbedder, type Embedder } from './embedder';
-import { exportPosePackage, exportTfjsPackage } from './export';
+import { exportAudioPackage, exportPosePackage, exportTfjsPackage } from './export';
+import { loadSpeechEmbedder, normalise, SPECTROGRAM_SIZE, SPEECH } from './speech';
 import type { ClassDef, Project } from './project';
 import { seededRandom } from './training';
 
@@ -86,5 +87,45 @@ describe('exportPosePackage (#13, FR-EXP-002)', () => {
     expect(meta).toMatchObject({ packageName: '@teachablemachine/pose', labels: ['Giơ tay', 'Hạ tay'], modelName: 'tm-my-pose-model',
       modelSettings: { posenet: { architecture: 'MobileNetV1', outputStride: 16, inputResolution: 257, multiplier: 0.75 } } });
     model.dispose(); loaded.dispose();
-  });
+   }, 60_000); // trains on 14 739-float features: heavy on the CPU backend
+});
+
+describe('exportAudioPackage (#14, FR-EXP-002)', () => {
+  const sdir = new URL('../../public/models/speech_commands_18w/', import.meta.url);
+  function bundledSpeech(): tf.io.IOHandler {
+    const json = JSON.parse(readFileSync(new URL('model.json', sdir), 'utf8'));
+    const bytes = Buffer.concat(json.weightsManifest.flatMap((g: { paths: string[] }) => g.paths).map((p: string) => readFileSync(new URL(p, sdir))));
+    return tf.io.fromMemory({ modelTopology: json.modelTopology, weightSpecs: json.weightsManifest.flatMap((g: { weights: tf.io.WeightsManifestEntry[] }) => g.weights), weightData: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
+  }
+  // A tone at frequency bin `bin` over noise: distinct, repeatable spectrograms.
+  const tone = (bin: number, seed: number) => {
+    const r = seededRandom(seed);
+    return Float32Array.from({ length: SPECTROGRAM_SIZE }, (_, i) => (Math.abs((i % SPEECH.bins) - bin) < 3 ? -30 : -90) + r() * 10);
+  };
+
+  it('is the truncated Speech Commands base + head, predicting what the app predicts on speech-commands input', async () => {
+    const speech = await loadSpeechEmbedder(bundledSpeech());
+    const sample = async (id: string, bin: number, i: number) => ({ id: `${id}${i}`, thumb: '', embedding: await speech.embed(tone(bin, i)) });
+    const ac = async (id: string, bin: number, n: number, background = false): Promise<ClassDef> => ({
+      id, name: id, color: 1, enabled: true, ...(background ? { background } : {}), samples: await Promise.all(Array.from({ length: n }, (_, i) => sample(id, bin, i))),
+    });
+    const project: Project = { type: 'audio', classes: [await ac('noise', 200, 20, true), await ac('clap', 40, 8)] };
+    const model = await trainClassifier(project, { ...DEFAULT_SETTINGS.audio, epochs: 5 }, { random: seededRandom(3) });
+    expect(model.head.layers).toHaveLength(1); // speech-commands transfer head: one softmax Dense
+
+    const pkg = await exportAudioPackage(speech, model, ['Tiếng ồn nền', 'Vỗ tay']);
+    const json = JSON.parse(pkg['model.json']);
+    const loaded = await tf.loadLayersModel(tf.io.fromMemory({ modelTopology: json.modelTopology, weightSpecs: json.weightsManifest[0].weights, weightData: pkg['weights.bin'] }));
+    expect(loaded.inputs[0].shape).toEqual([null, SPEECH.frames, SPEECH.bins, 1]);
+    for (const probe of [tone(40, 99), tone(200, 98), tone(120, 97)]) {
+      const app = await predict(model, await speech.embed(probe));
+      // speech-commands listen(): normalize(spectrogram), then model.predict.
+      const out = tf.tidy(() => loaded.predict(normalise(tf.tensor4d(probe, [1, SPEECH.frames, SPEECH.bins, 1]))) as tf.Tensor);
+      const lib = Array.from(await out.data());
+      out.dispose();
+      app.forEach((v, k) => expect(Math.abs(v - lib[k])).toBeLessThan(1e-5));
+    }
+    expect(JSON.parse(pkg['metadata.json'])).toMatchObject({ tfjsSpeechCommandsVersion: '0.4.0', wordLabels: ['Tiếng ồn nền', 'Vỗ tay'], modelName: 'tm-my-audio-model' });
+    model.dispose(); loaded.dispose(); speech.dispose();
+  }, 120_000);
 });

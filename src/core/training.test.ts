@@ -96,3 +96,21 @@ describe('slowTrainingWarning (FR-SMP-015, spike #1: 500 samples ≈ 70 s on a m
     expect(slowTrainingWarning(project(cls('A', 3000), cls('B', 3000)), false)).toBe(false);
   });
 });
+
+describe('trainingReadiness for Audio (FR-TRN-011)', () => {
+  const audio = (...classes: ClassDef[]): Project => ({ type: 'audio', classes });
+  const bg = (n: number): ClassDef => ({ ...cls('Tiếng ồn nền', n), background: true });
+
+  it('needs 20 seconds of background noise, and reports how far along it is', () => {
+    expect(trainingReadiness(audio(bg(12), cls('Vỗ tay', 8)))).toEqual({ ok: false, reason: 'needBackground', have: 12, need: 20 });
+  });
+
+  it('needs 8 samples in every other enabled class', () => {
+    expect(trainingReadiness(audio(bg(20), cls('Vỗ tay', 7)))).toEqual({ ok: false, reason: 'tooFewSamples', className: 'Vỗ tay', have: 7, need: 8 });
+    expect(trainingReadiness(audio(bg(20), cls('Vỗ tay', 8), cls('Huýt sáo', 2, false)))).toEqual({ ok: true });
+  });
+
+  it('still needs a second class', () => {
+    expect(trainingReadiness(audio(bg(25)))).toEqual({ ok: false, reason: 'needTwoClasses' });
+  });
+});

@@ -1,11 +1,22 @@
 import type { Project } from './project';
 
-export type Readiness = { ok: true } | { ok: false; reason: 'needTwoClasses' } | { ok: false; reason: 'emptyClass'; className: string };
+export type Readiness = { ok: true } | { ok: false; reason: 'needTwoClasses' } | { ok: false; reason: 'emptyClass'; className: string }
+  | { ok: false; reason: 'needBackground'; have: number; need: number } // Audio: seconds of background noise
+  | { ok: false; reason: 'tooFewSamples'; className: string; have: number; need: number };
 
-/** FR-TRN-001: train only with ≥ 2 enabled classes, each holding ≥ 1 sample. */
+/** FR-TRN-011: Audio needs 20 one-second samples of background noise and 8 samples in every other class. */
+export const AUDIO_MIN = { backgroundSeconds: 20, perClass: 8 };
+
+/** FR-TRN-001: train only with ≥ 2 enabled classes, each holding ≥ 1 sample (Audio: FR-TRN-011 below). */
 export function trainingReadiness(project: Project): Readiness {
   const enabled = project.classes.filter((c) => c.enabled);
   if (enabled.length < 2) return { ok: false, reason: 'needTwoClasses' };
+  if (project.type === 'audio') {
+    const bg = enabled.find((c) => c.background);
+    if (bg && bg.samples.length < AUDIO_MIN.backgroundSeconds) return { ok: false, reason: 'needBackground', have: bg.samples.length, need: AUDIO_MIN.backgroundSeconds };
+    const few = enabled.find((c) => !c.background && c.samples.length < AUDIO_MIN.perClass);
+    return few ? { ok: false, reason: 'tooFewSamples', className: few.name, have: few.samples.length, need: AUDIO_MIN.perClass } : { ok: true };
+  }
   const empty = enabled.find((c) => c.samples.length === 0);
   return empty ? { ok: false, reason: 'emptyClass', className: empty.name } : { ok: true };
 }

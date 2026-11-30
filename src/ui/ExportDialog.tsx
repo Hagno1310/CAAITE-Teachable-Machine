@@ -8,7 +8,11 @@ import { CloseIcon } from './icons';
 import { IconButton } from './StartScreen';
 import { isNativeAndroid, shareFile } from '../platform/device';
 
-const PACKAGE = { image: { zip: 'tm-my-image-model.zip', lib: '@teachablemachine/image' }, pose: { zip: 'tm-my-pose-model.zip', lib: '@teachablemachine/pose' } };
+const PACKAGE = {
+  image: { zip: 'tm-my-image-model.zip', lib: '@teachablemachine/image' },
+  pose: { zip: 'tm-my-pose-model.zip', lib: '@teachablemachine/pose' },
+  audio: { zip: 'tm-my-audio-model.zip', lib: '@tensorflow-models/speech-commands' },
+};
 const CONVERT = `python -m pip install tensorflowjs
 tensorflowjs_converter --input_format=tfjs_layers_model \\
   --output_format=keras my_model/model.json keras_model.h5`;
@@ -19,7 +23,7 @@ type Status = { kind: 'idle' } | { kind: 'packing' } | { kind: 'done' } | { kind
 export function ExportDialog({ open, type, stale, build, onClose }: {
   open: boolean;
   /** Which Teachable Machine library the package is for. */
-  type: 'image' | 'pose';
+  type: 'image' | 'pose' | 'audio';
   stale: boolean;
   build: () => Promise<ModelPackage>;
   onClose: () => void;

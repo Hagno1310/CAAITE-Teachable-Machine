@@ -1,4 +1,5 @@
 import { centreSquare, INPUT_SIZE } from '../core/image';
+import { spectrogramPixels, SPEECH } from '../core/speech';
 
 const ACCEPTED = /\.(png|jpe?g|bmp)$/i;
 export const IMAGE_ACCEPT = 'image/png,image/jpeg,image/bmp,.png,.jpg,.jpeg,.bmp';
@@ -32,4 +33,11 @@ export function grabFrame(video: HTMLVideoElement, flip: boolean): HTMLCanvasEle
   if (flip) { ctx.translate(INPUT_SIZE, 0); ctx.scale(-1, 1); }
   ctx.drawImage(video, sx, sy, size, size, 0, 0, INPUT_SIZE, INPUT_SIZE);
   return canvas;
+}
+
+/** Audio sample thumbnail (#14): the spectrogram as a small JPEG, so it is stored like any sample image. */
+export function spectrogramThumb(spec: Float32Array): string {
+  const c = Object.assign(document.createElement('canvas'), { width: SPEECH.frames, height: SPEECH.bins });
+  c.getContext('2d')!.putImageData(new ImageData(spectrogramPixels(spec) as ImageDataArray, SPEECH.frames, SPEECH.bins), 0, 0);
+  return c.toDataURL('image/jpeg', 0.85);
 }
