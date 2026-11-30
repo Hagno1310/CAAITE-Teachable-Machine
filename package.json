@@ -15,10 +15,11 @@
     "preview": "vite preview --port 4173 --strictPort",
     "e2e": "playwright test",
     "electron": "npm run build && electron .",
-    "dist:win": "npm run build && electron-builder --win portable",
+    "dist:win": "npm run build && electron-builder --win --publish never",
     "android:sync": "npm run build && cap sync android",
     "dist:android": "npm run android:sync && node scripts/gradle.mjs assembleDebug",
-    "android:init": "cap add android && node scripts/patch-android.mjs"
+    "android:init": "cap add android && node scripts/patch-android.mjs",
+    "dist:android:release": "node scripts/patch-android.mjs && npm run android:sync && node scripts/gradle.mjs assembleRelease"
   },
   "build": {
     "appId": "vn.caaite.teachablemachine",
@@ -32,8 +33,18 @@
       "package.json"
     ],
     "win": {
-      "target": "portable",
-      "icon": "assets/icons/icon.png",
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "assets/icons/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "CAAITE-Teachable-Machine-${version}-setup.exe"
+    },
+    "portable": {
       "artifactName": "CAAITE-Teachable-Machine-${version}-portable.exe"
     }
   },

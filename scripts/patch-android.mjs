@@ -72,6 +72,32 @@ public class ThemePlugin extends Plugin {
 `);
 console.log('android/ patched: camera + microphone permissions, CAAITE launcher icon, theme plugin');
 
+// #15 release: version from package.json; signing from the project keystore when the env vars are set (CI reads them
+// from GitHub Secrets, see .github/workflows/release.yml). Without them a release build stays unsigned.
+const gradleFile = 'android/app/build.gradle';
+let gradle = readFileSync(gradleFile, 'utf8');
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+// ponytail: major*10000 + minor*100 + patch; a pre-release (-rc.1) shares its release's code, minor/patch must stay < 100.
+const [maj, min, pat] = version.split(/[.-]/).map(Number);
+gradle = gradle.replace(/versionCode \d+/, `versionCode ${maj * 10000 + min * 100 + pat}`).replace(/versionName "[^"]*"/, `versionName "${version}"`);
+if (!gradle.includes('signingConfigs {')) {
+  gradle = gradle.replace(/\n(\s*)buildTypes \{/, `
+$1signingConfigs {
+$1    release {
+$1        if (System.getenv('ANDROID_KEYSTORE_FILE')) {
+$1            storeFile file(System.getenv('ANDROID_KEYSTORE_FILE'))
+$1            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+$1            keyAlias System.getenv('ANDROID_KEY_ALIAS')
+$1            keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+$1        }
+$1    }
+$1}
+$1buildTypes {`).replace(/(release \{\r?\n\s*minifyEnabled false)/, `$1
+            if (System.getenv('ANDROID_KEYSTORE_FILE')) signingConfig signingConfigs.release`);
+  if (!gradle.includes('signingConfig signingConfigs.release')) throw new Error(`Could not add release signing to ${gradleFile}`);
+}
+writeFileSync(gradleFile, gradle);
+
 // Dev convenience: point Gradle at the default SDK location when ANDROID_HOME is not set (CI sets it).
 const defaultSdk = process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'Android', 'Sdk');
 if (!process.env.ANDROID_HOME && !process.env.ANDROID_SDK_ROOT && defaultSdk && existsSync(defaultSdk) && !existsSync('android/local.properties')) {

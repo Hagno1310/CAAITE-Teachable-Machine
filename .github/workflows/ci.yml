@@ -31,10 +31,10 @@ jobs:
         with: { name: screenshots, path: test-results/screens, if-no-files-found: ignore }
 
   exe:
-    name: Windows EXE (portable)
+    name: Windows EXE (installer + portable)
     runs-on: windows-latest
     env:
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false' # unsigned until v1 release work (SRS R-06)
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false' # unsigned by choice; README explains SmartScreen (SRS R-06)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
