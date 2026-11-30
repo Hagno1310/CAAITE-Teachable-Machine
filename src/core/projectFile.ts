@@ -48,7 +48,9 @@ export function writeProjectFile(f: ProjectFile, appVersion: string): Uint8Array
     files['model/model.json'] = strToU8(JSON.stringify({ modelTopology: f.model.artifacts.modelTopology, weightSpecs: f.model.artifacts.weightSpecs }));
     files['model/weights.bin'] = new Uint8Array(f.model.artifacts.weightData);
   }
-  return zipSync(files, { level: 1 }); // JPEGs don't compress; keep saving fast
+  // Stored, not deflated: JPEGs don't compress, and deflating them made each autosave a long task (433 ms at
+  // 200 samples on desktop, #15 benchmark; NFR-PERF-003).
+  return zipSync(files, { level: 0 });
 }
 
 export function readProjectFile(bytes: Uint8Array, limits: ZipLimits = LIMITS): ReadResult {

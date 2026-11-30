@@ -15,7 +15,13 @@ import { openFile, type SaveTarget } from '../platform/files';
  */
 export type OpenedProject = { file: ProjectFile; name: string; target?: SaveTarget; recoveredFrom?: string };
 
-export const dataUrlToBytes = (url: string) => Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+// Runs over every sample on each autosave: a plain loop, ~70x faster than Uint8Array.from with a map function (#15).
+export const dataUrlToBytes = (url: string) => {
+  const s = atob(url.slice(url.indexOf(',') + 1));
+  const b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return b;
+};
 const bytesToDataUrl = (b: Uint8Array) => {
   let s = '';
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
