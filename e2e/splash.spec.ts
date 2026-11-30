@@ -20,10 +20,10 @@ test('the CAAITE mark builds in, then gets out of the way; the app is usable und
   const start = await at(50);
   expect(start.swoosh).toBeLessThan(0.5);
   expect([start.leg, start.crossbar, start.star]).toEqual([0, 0, 0]); // nothing else yet
-  const mid = await at(650);
+  const mid = await at(1150);
   expect([mid.swoosh, mid.leg]).toEqual([1, 1]); // swoosh, then the A rises
   expect(mid.star).toBe(0); // the star comes last
-  await at(1200);
+  await at(2100);
   await page.screenshot({ path: shot('splash-end-1440.png') });
   // The end frame is the whole mark at rest: every piece fully opaque, not transformed.
   const pieces = await page.evaluate(() => ['swoosh', 'leg-left', 'leg-inner', 'leg-right', 'crossbar', 'star']
