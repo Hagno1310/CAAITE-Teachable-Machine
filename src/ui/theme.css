@@ -192,3 +192,18 @@
 [data-training='true'] [class*='animate-[pop'] {
   animation: none !important;
 }
+
+/* Launch splash (Splash.tsx): build-on stagger of the CAAITE mark, 1.15 s, hold, fade out by 1.7 s. */
+.splash { animation: splash-out 300ms var(--ease-in) 1400ms both; }
+.splash svg :is(#swoosh, #leg-left, #leg-inner, #leg-right, #crossbar, #star) { transform-box: fill-box; animation-fill-mode: both; }
+.splash svg #swoosh { animation: splash-sweep 520ms var(--ease-out) 0ms both; }
+.splash svg #leg-left { animation: splash-rise 440ms var(--ease-out) 160ms both; }
+.splash svg #leg-inner { animation: splash-rise 440ms var(--ease-out) 250ms both; }
+.splash svg #leg-right { animation: splash-rise 440ms var(--ease-out) 340ms both; }
+.splash svg #crossbar { animation: splash-fade 300ms var(--ease-out) 520ms both; }
+.splash svg #star { transform-origin: 50% 50%; animation: splash-pop 450ms cubic-bezier(0.34, 1.56, 0.64, 1) 700ms both; }
+@keyframes splash-sweep { from { opacity: 0; transform: translateX(-10%); } to { opacity: 1; transform: none; } }
+@keyframes splash-rise { from { opacity: 0; transform: translateY(14%); } to { opacity: 1; transform: none; } }
+@keyframes splash-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes splash-pop { from { opacity: 0; transform: scale(0.4); } 70% { opacity: 1; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+@keyframes splash-out { to { opacity: 0; } }
